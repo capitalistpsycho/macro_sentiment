@@ -7,7 +7,7 @@ import streamlit as st
 
 from dashboard.styles import GOLD, WHITE, GREY, GREEN, RED, AMBER, CARD, BORDER, section_header
 from dashboard.components import (
-    line_chart, regime_badge, stat_card, pct_color, fmt_pct, fmt_num,
+    line_chart, trend_arrow, regime_badge, stat_card, pct_color, fmt_pct, fmt_num,
 )
 from dashboard.page_data import (
     load_metrics, load_signals, load_calendar, load_financial_stress,
@@ -15,7 +15,7 @@ from dashboard.page_data import (
     load_correlation, load_regime_transitions, load_allocation, load_rate_paths,
     load_ensemble, load_wk_history, load_recession_risk, load_growth_at_risk,
     load_term_premium, load_net_liquidity, load_inflation_nowcast, load_macro_momentum,
-    load_fragility, load_carry, load_trend,
+    load_fragility, load_carry, load_trend, load_cycle_board,
 )
 from data import store, fixed_income as fi
 
@@ -290,6 +290,9 @@ def render(ctx: dict) -> None:
         st.caption("FRED macro data unavailable — showing the ETF-momentum proxy regime. "
                    "Set FRED_API_KEY to enable the real growth × inflation nowcast.")
 
+    # ── Business cycle: leading / coincident / lagging ─────────────────────
+    _cycle_section()
+
     # ── Nowcasts: inflation before the print + macro momentum ──────────────
     _nowcast_section()
 
@@ -359,6 +362,63 @@ def _carry_trend_section() -> None:
                        "evidence): blend = average sign of 1/3/12-month returns; position = blend × 10% target vol ÷ "
                        "63-day realized vol, capped at 2×. Caveat: much of TSMOM's historical alpha comes from the "
                        "vol scaling itself (Kim, Tse & Wald).")
+
+
+_PHASE_COL = {"Expansion": GREEN, "Slowdown": AMBER, "Downturn": RED, "Recovery": "#60a5fa"}
+
+
+def _cycle_section() -> None:
+    b = load_cycle_board()
+    if not b:
+        return
+    st.markdown(section_header("BUSINESS CYCLE — LEADING, COINCIDENT & LAGGING INDICATORS"),
+                unsafe_allow_html=True)
+    c = st.columns(4)
+    ph = b.get("phase")
+    if ph:
+        c[0].markdown(stat_card("Cycle phase (leading)", ph["phase"],
+                                f"{ph['months_in']}m in phase · level {ph['level']:+.2f} · 3m mom {ph['mom']:+.2f}",
+                                _PHASE_COL[ph["phase"]]), unsafe_allow_html=True)
+    for col, g in zip(c[1:], ("Leading", "Coincident", "Lagging")):
+        v = b.get(g)
+        if v:
+            ch = v["chg_3m"]
+            col.markdown(stat_card(f"{g} composite", f"{v['z']:+.2f}σ",
+                                   f"{v['diffusion']:.0f}% above norm · 3m {ch:+.2f} · {v['as_of']}"
+                                   if ch is not None else v["as_of"],
+                                   GREEN if v["z"] > 0.25 else RED if v["z"] < -0.25 else WHITE),
+                         unsafe_allow_html=True)
+    cols = st.columns(3)
+    for col, g in zip(cols, ("Leading", "Coincident", "Lagging")):
+        body = ""
+        for r in (r for r in b["indicators"] if r["group"] == g):
+            z, z0 = r["z"], r["z_3m_ago"]
+            chg = (f"{r['chg6']:+.1f}%" if r["tf"] == "pct" else
+                   f"{r['raw']:.2f}" if r["tf"] == "level" else f"{r['chg6']:+.2f}")
+            body += (f'<tr><td style="font-size:12px">{r["label"]}<div style="color:{GREY};font-size:10px">'
+                     f'{r["as_of"]}</div></td><td style="text-align:right;color:{GREY}" class="mono">{chg}</td>'
+                     f'<td style="text-align:right;color:{GREEN if z > 0.5 else RED if z < -0.5 else WHITE}" '
+                     f'class="mono">{z:+.2f}σ</td>'
+                     f'<td style="text-align:center">{trend_arrow(z - z0) if z0 is not None else ""}</td></tr>')
+        col.markdown(f'<table class="data-grid" style="width:100%"><thead><tr><th>{g}</th>'
+                     f'<th style="text-align:right">6m chg</th><th style="text-align:right">z</th>'
+                     f'<th></th></tr></thead><tbody>{body}</tbody></table>', unsafe_allow_html=True)
+    h = b["history"].loc["2000":]
+    fig = line_chart([{"x": h.index, "y": h["Leading"], "name": "Leading", "color": GOLD},
+                      {"x": h.index, "y": h["Coincident"], "name": "Coincident", "color": WHITE, "width": 1.5},
+                      {"x": h.index, "y": h["Lagging"], "name": "Lagging", "color": GREY, "width": 1.2,
+                       "dash": "dot"}], height=260, hlines=[{"y": 0, "label": "10y norm"}])
+    st.plotly_chart(fig, width='stretch', config={"displayModeBar": False})
+    nb, ld = b.get("nber_by_phase", {}), b.get("lead", {})
+    nber = " · ".join(f"{k} {v:.0f}%" for k, v in nb.items())
+    st.caption("Conference Board-style groups built from public FRED series (the official LEI is proprietary). "
+               "Each indicator's 6-month change (curve: level), signed so up = stronger economy, as a z-score vs "
+               "its trailing 10 years; arrow = z vs 3 months ago. Composite = average z; % above norm = diffusion. "
+               "Phase uses the OECD cycle-clock method on the 3m-smoothed leading composite: above/below norm × "
+               "rising/falling. Downturn means below trend and falling, which is not a recession call. "
+               f"Share of months in an NBER recession, by phase: {nber}. "
+               f"Leading composite peaks in correlation with coincident {ld.get('months', '—')}m ahead "
+               f"(r = {ld.get('corr', '—')}). Uses revised (final-vintage) data, so history looks cleaner than it did live.")
 
 
 def _nowcast_section() -> None:

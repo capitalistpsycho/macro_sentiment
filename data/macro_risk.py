@@ -53,7 +53,8 @@ def refresh_long() -> dict:
     init_db()
     rows, ok, missing = [], [], []
     if _api_key():
-        for sid in LONG_FRED:
+        from data.cycle import CYCLE_FRED
+        for sid in dict.fromkeys(LONG_FRED + CYCLE_FRED):
             try:
                 got = _fetch_series(sid, "1950-01-01")
                 rows += got

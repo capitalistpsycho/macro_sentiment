@@ -230,6 +230,12 @@ def load_uncertainty() -> dict:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def load_cycle_board() -> dict:
+    from data.cycle import cycle_board
+    return cycle_board()
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_inflation_nowcast() -> dict:
     from data.nowcasts import inflation_nowcast
     return inflation_nowcast()
