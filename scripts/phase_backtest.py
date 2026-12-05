@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from data.backtest import REGIME_UNIVERSES  # noqa: E402
 from data.cycle import PHASES, cycle_board, phase_returns  # noqa: E402
-from data.outlook import outlook  # noqa: E402
+from data.outlook import asset_class_value, load_value_inputs, outlook, ts_z  # noqa: E402
 from data.tickers import SECTOR_US  # noqa: E402
 
 UNIVERSE = {
@@ -58,8 +58,12 @@ def main() -> int:
                            "by_phase": stats.get(t, {})} for t, n in rows]
                       for g, rows in UNIVERSE.items()}}
     OUT.write_text(json.dumps(res, indent=1))
-    ol = outlook(monthly, UNIVERSE, board["clock"]["phase"])
-    OUTLOOK.write_text(json.dumps({"as_of": res["as_of"], "phase": res["current"], "groups": ol}, indent=1))
+    f, cape, spx = load_value_inputs()
+    vz = ts_z(asset_class_value(monthly.index, f, cape, spx, monthly))
+    ol = outlook(monthly, UNIVERSE, board["clock"]["phase"], value_z={"Asset classes": vz})
+    OUTLOOK.write_text(json.dumps({"as_of": res["as_of"], "phase": res["current"], "groups": ol,
+                                   "cape_through": cape.dropna().index.max().strftime("%Y-%m")
+                                   if not cape.empty else None}, indent=1))
     for g, v in ol.items():
         print(f"{g:<18}", "  ".join(f"{k} {x['ic']:+.3f} (t {x['t']:+.1f})" if x else f"{k} —"
                                      for k, x in v["grades"].items()))

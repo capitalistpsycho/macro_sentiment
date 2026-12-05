@@ -5,76 +5,76 @@
   "Asset classes": {
    "rows": [
     {
+     "ticker": "DJP",
+     "label": "Broad commodities",
+     "trend": 22.1,
+     "value": -0.97,
+     "cycle": -0.5,
+     "score": 0.46
+    },
+    {
      "ticker": "TLT",
      "label": "Long Treasuries",
      "trend": -2.8,
-     "value": 35.0,
+     "value": 1.84,
      "cycle": -0.3,
-     "score": 0.49
+     "score": 0.44
     },
     {
      "ticker": "SPY",
      "label": "US equities",
      "trend": 8.3,
-     "value": -63.3,
+     "value": -1.76,
      "cycle": 0.0,
-     "score": 0.39
-    },
-    {
-     "ticker": "DJP",
-     "label": "Broad commodities",
-     "trend": 22.1,
-     "value": -61.8,
-     "cycle": -0.5,
-     "score": 0.38
-    },
-    {
-     "ticker": "LQD",
-     "label": "IG credit",
-     "trend": -1.9,
-     "value": 4.8,
-     "cycle": -0.5,
-     "score": 0.05
+     "score": 0.32
     },
     {
      "ticker": "IEF",
      "label": "7-10y Treasuries",
      "trend": -1.5,
-     "value": 7.8,
+     "value": 1.84,
      "cycle": -0.6,
-     "score": 0.03
-    },
-    {
-     "ticker": "TIP",
-     "label": "TIPS",
-     "trend": -0.4,
-     "value": 2.9,
-     "cycle": -0.8,
-     "score": -0.19
-    },
-    {
-     "ticker": "HYG",
-     "label": "High yield",
-     "trend": -0.1,
-     "value": -15.8,
-     "cycle": -0.7,
-     "score": -0.24
+     "score": 0.19
     },
     {
      "ticker": "SHY",
      "label": "1-3y Treasuries",
      "trend": 1.4,
-     "value": -10.3,
+     "value": 1.49,
      "cycle": -0.9,
-     "score": -0.28
+     "score": -0.06
+    },
+    {
+     "ticker": "TIP",
+     "label": "TIPS",
+     "trend": -0.4,
+     "value": 1.43,
+     "cycle": -0.8,
+     "score": -0.09
     },
     {
      "ticker": "GLD",
      "label": "Gold",
      "trend": -16.2,
-     "value": -102.9,
+     "value": -1.58,
      "cycle": 0.1,
-     "score": -0.62
+     "score": -0.36
+    },
+    {
+     "ticker": "LQD",
+     "label": "IG credit",
+     "trend": -1.9,
+     "value": -1.08,
+     "cycle": -0.5,
+     "score": -0.39
+    },
+    {
+     "ticker": "HYG",
+     "label": "High yield",
+     "trend": -0.1,
+     "value": -0.99,
+     "cycle": -0.7,
+     "score": -0.51
     }
    ],
    "grades": {
@@ -85,10 +85,10 @@
      "n": 281
     },
     "value": {
-     "ic": -0.077,
-     "t": -2.5,
-     "hit": 43,
-     "n": 233
+     "ic": 0.062,
+     "t": 2.1,
+     "hit": 54,
+     "n": 293
     },
     "cycle": {
      "ic": 0.022,
@@ -97,12 +97,19 @@
      "n": 245
     },
     "composite": {
-     "ic": 0.041,
-     "t": 1.5,
-     "hit": 52,
-     "n": 281
+     "ic": 0.095,
+     "t": 4.0,
+     "hit": 57,
+     "n": 293
+    },
+    "value_5y_reversal": {
+     "ic": -0.077,
+     "t": -2.5,
+     "hit": 43,
+     "n": 233
     }
-   }
+   },
+   "value_label": "Value z (cheap +)"
   },
   "US sectors": {
    "rows": [
@@ -110,7 +117,7 @@
      "ticker": "XLV",
      "label": "Health Care",
      "trend": 19.9,
-     "value": -42.2,
+     "value": 42.2,
      "cycle": -0.0,
      "score": 0.43
     },
@@ -118,7 +125,7 @@
      "ticker": "XLE",
      "label": "Energy",
      "trend": 41.9,
-     "value": -166.8,
+     "value": 166.8,
      "cycle": 0.6,
      "score": 0.39
     },
@@ -126,7 +133,7 @@
      "ticker": "XLP",
      "label": "Consumer Staples",
      "trend": 19.7,
-     "value": -36.2,
+     "value": 36.2,
      "cycle": -0.3,
      "score": 0.31
     },
@@ -134,7 +141,7 @@
      "ticker": "XLRE",
      "label": "Real Estate",
      "trend": 10.9,
-     "value": -0.6,
+     "value": 0.6,
      "cycle": -0.4,
      "score": 0.3
     },
@@ -142,7 +149,7 @@
      "ticker": "XLB",
      "label": "Materials",
      "trend": 15.8,
-     "value": -27.6,
+     "value": 27.6,
      "cycle": -0.4,
      "score": 0.25
     },
@@ -150,7 +157,7 @@
      "ticker": "XLK",
      "label": "Technology",
      "trend": 12.8,
-     "value": -91.6,
+     "value": 91.6,
      "cycle": 0.6,
      "score": 0.22
     },
@@ -158,7 +165,7 @@
      "ticker": "XLY",
      "label": "Consumer Disc.",
      "trend": 1.4,
-     "value": -22.2,
+     "value": 22.2,
      "cycle": -0.2,
      "score": -0.02
     },
@@ -166,7 +173,7 @@
      "ticker": "XLU",
      "label": "Utilities",
      "trend": 4.2,
-     "value": -43.1,
+     "value": 43.1,
      "cycle": -0.4,
      "score": -0.17
     },
@@ -174,7 +181,7 @@
      "ticker": "XLI",
      "label": "Industrials",
      "trend": 8.5,
-     "value": -73.2,
+     "value": 73.2,
      "cycle": -0.2,
      "score": -0.19
     },
@@ -182,7 +189,7 @@
      "ticker": "XLF",
      "label": "Financials",
      "trend": 5.1,
-     "value": -56.8,
+     "value": 56.8,
      "cycle": -0.4,
      "score": -0.29
     },
@@ -190,7 +197,7 @@
      "ticker": "XLC",
      "label": "Communications",
      "trend": -6.3,
-     "value": -46.3,
+     "value": 46.3,
      "cycle": -1.7,
      "score": -1.22
     }
@@ -220,7 +227,8 @@
      "hit": 51,
      "n": 324
     }
-   }
+   },
+   "value_label": "5y return"
   },
   "Styles / Factors": {
    "rows": [
@@ -228,7 +236,7 @@
      "ticker": "IWM",
      "label": "Small Cap",
      "trend": 11.9,
-     "value": -31.5,
+     "value": 31.5,
      "cycle": -0.1,
      "score": 0.33
     },
@@ -236,7 +244,7 @@
      "ticker": "MTUM",
      "label": "Momentum",
      "trend": 4.4,
-     "value": -56.0,
+     "value": 56.0,
      "cycle": 0.4,
      "score": 0.3
     },
@@ -244,7 +252,7 @@
      "ticker": "USMV",
      "label": "Low Vol",
      "trend": 9.7,
-     "value": -38.2,
+     "value": 38.2,
      "cycle": -0.1,
      "score": 0.13
     },
@@ -252,7 +260,7 @@
      "ticker": "IWD",
      "label": "Value",
      "trend": 23.4,
-     "value": -67.7,
+     "value": 67.7,
      "cycle": -0.1,
      "score": -0.2
     },
@@ -260,7 +268,7 @@
      "ticker": "QUAL",
      "label": "Quality",
      "trend": 10.6,
-     "value": -57.3,
+     "value": 57.3,
      "cycle": -0.0,
      "score": -0.22
     },
@@ -268,7 +276,7 @@
      "ticker": "IWF",
      "label": "Growth",
      "trend": -5.7,
-     "value": -48.0,
+     "value": 48.0,
      "cycle": 0.1,
      "score": -0.34
     }
@@ -298,7 +306,8 @@
      "hit": 45,
      "n": 170
     }
-   }
+   },
+   "value_label": "5y return"
   },
   "Regions": {
    "rows": [
@@ -306,7 +315,7 @@
      "ticker": "EEM",
      "label": "Emerging Mkts",
      "trend": 9.8,
-     "value": -34.1,
+     "value": 34.1,
      "cycle": -0.3,
      "score": 0.4
     },
@@ -314,7 +323,7 @@
      "ticker": "EWC",
      "label": "Canada",
      "trend": 7.4,
-     "value": -67.2,
+     "value": 67.2,
      "cycle": 0.0,
      "score": 0.21
     },
@@ -322,7 +331,7 @@
      "ticker": "EWJ",
      "label": "Japan",
      "trend": 12.0,
-     "value": -50.7,
+     "value": 50.7,
      "cycle": -0.7,
      "score": 0.06
     },
@@ -330,7 +339,7 @@
      "ticker": "VGK",
      "label": "Europe",
      "trend": 4.3,
-     "value": -47.2,
+     "value": 47.2,
      "cycle": -0.4,
      "score": 0.04
     },
@@ -338,7 +347,7 @@
      "ticker": "VEA",
      "label": "Developed ex-US",
      "trend": 8.3,
-     "value": -52.8,
+     "value": 52.8,
      "cycle": -0.7,
      "score": -0.12
     },
@@ -346,7 +355,7 @@
      "ticker": "MCHI",
      "label": "China",
      "trend": -20.0,
-     "value": 17.5,
+     "value": -17.5,
      "cycle": -1.4,
      "score": -0.6
     }
@@ -376,7 +385,9 @@
      "hit": 51,
      "n": 249
     }
-   }
+   },
+   "value_label": "5y return"
   }
- }
+ },
+ "cape_through": "2024-09"
 }

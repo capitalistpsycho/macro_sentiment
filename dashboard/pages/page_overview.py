@@ -72,8 +72,10 @@ def _outlook_grid() -> None:
                 unsafe_allow_html=True)
     for tab, (g, v) in zip(st.tabs(list(d["groups"])), d["groups"].items()):
         gr = v["grades"]
+        zval = v.get("value_label", "").startswith("Value z")
         head = "<th></th>"
         for k, name in _OL_COLS:
+            name = v.get("value_label", name) if k == "value" else name
             x = gr.get(k)
             sub = (f'<div style="font-size:10px;font-weight:400;color:{GREEN if x["t"] >= 2 else RED if x["t"] <= -2 else GREY}">'
                    f'IC {x["ic"]:+.2f} · t {x["t"]:+.1f}</div>') if x else ""
@@ -83,7 +85,8 @@ def _outlook_grid() -> None:
             cyc, sc, val = r["cycle"], r["score"], r["value"]
             cells = [
                 (f'{r["trend"]:+.1f}%' if r["trend"] is not None else "—", pct_color(r["trend"] or 0)),
-                (f'{-val:+.0f}%' if val is not None else "—", GREY),
+                ("—", GREY) if val is None else
+                (f'{val:+.2f}σ', pct_color(val)) if zval else (f'{val:+.0f}%', GREY),
                 (f'{cyc:+.2f}%/mo' if cyc is not None else "—", pct_color(cyc or 0)),
                 (f'{sc:+.2f}' if sc is not None else "—", GREEN if (sc or 0) > 0.5 else RED if (sc or 0) < -0.5 else WHITE),
             ]
@@ -93,12 +96,17 @@ def _outlook_grid() -> None:
         tab.markdown(f'<table class="data-grid" style="width:100%"><thead><tr>{head}</tr></thead>'
                      f'<tbody>{body}</tbody></table>', unsafe_allow_html=True)
     st.caption("Ranked within each group by Score = equal-weight average of cross-sectional z-scores of trend "
-               "(12-1m return), value (minus the 5y return: cheaper = higher) and cycle edge (the bucket's average "
-               "next-month excess vs SPY in today's phase, from past months only). Header = each signal's monthly "
-               "rank IC vs next-month return within the group, over each ETF's history; colour = |t| ≥ 2. "
-               "Over this sample only trend works, and only across asset classes; 5y reversal ran the wrong way "
-               "there (winners kept winning), and nothing reliably ranks sectors, styles or regions. Use the score "
-               f"as a tilt and conversation starter, not a forecast. As of {d.get('as_of')}; regenerate with "
+               "(12-1m return), value and cycle edge (the bucket's average next-month excess vs SPY in today's "
+               "phase, from past months only). Value for asset classes is yield-based, each vs its own 10y "
+               "history: equities = CAPE earnings yield − real 10y; Treasuries = term premium (2y: real yield); "
+               "TIPS = real 10y; IG = Baa spread; HY = GZ spread; gold = inverse real gold price; commodities = "
+               "5y reversal. Elsewhere value = 5y reversal (shown as the 5y return). Header = each signal's "
+               "monthly rank IC vs next-month return within the group, over each ETF's history; colour = |t| ≥ 2. "
+               "Only asset classes are reliably ranked: trend and yield value both work and the composite is "
+               "strongest (t ≈ 4); price-based 5y reversal ran the wrong way there. Nothing reliably ranks "
+               "sectors, styles or regions, so read those tabs as context. "
+               f"Shiller CAPE ends {d.get('cape_through') or '—'} and is extended with the S&P price. "
+               f"As of {d.get('as_of')}; rebuilt weekly by the seed refresh, or run "
                "`python scripts/phase_backtest.py`.")
 
 
