@@ -76,8 +76,9 @@ def _quadrant_equities(m) -> str:
             f'<span style="color:{WHITE};font-weight:600">{name}</span>'
             f'<span style="font-family:JetBrains Mono,monospace">'
             f'<span style="color:{WHITE}">{fmt_num(px, 0) if px else "—"}</span> '
-            f'<span style="color:{pct_color(d1)}">{fmt_pct(d1)}</span> '
-            f'{trend_arrow(d1m)}</span></div>')
+            f'<span style="color:{pct_color(d1)}">{fmt_pct(d1)}</span>'
+            f'<span style="color:{GREY};font-size:11px"> 1d</span> '
+            f'{trend_arrow(d1m)}<span style="color:{GREY};font-size:11px"> 1m</span></span></div>')
     return rows
 
 
