@@ -15,7 +15,7 @@ from dashboard.page_data import (
     load_correlation, load_regime_transitions, load_allocation, load_rate_paths,
     load_ensemble, load_wk_history, load_recession_risk, load_growth_at_risk,
     load_term_premium, load_net_liquidity, load_inflation_nowcast, load_macro_momentum,
-    load_fragility, load_carry, load_trend, load_cycle_board,
+    load_fragility, load_carry, load_trend, load_cycle_board, load_phase_returns,
 )
 from data import store, fixed_income as fi
 
@@ -419,6 +419,45 @@ def _cycle_section() -> None:
                f"Share of months in an NBER recession, by phase: {nber}. "
                f"Leading composite peaks in correlation with coincident {ld.get('months', '—')}m ahead "
                f"(r = {ld.get('corr', '—')}). Uses revised (final-vintage) data, so history looks cleaner than it did live.")
+    _phase_returns_table(ph["phase"] if ph else None)
+
+
+def _phase_returns_table(current: str | None) -> None:
+    d = load_phase_returns()
+    if not d:
+        return
+    phases = d["phases"]
+    st.markdown(section_header("WHAT WORKED NEXT — BUCKET RETURNS BY CYCLE PHASE"), unsafe_allow_html=True)
+    for tab, (g, rows) in zip(st.tabs(list(d["groups"])), d["groups"].items()):
+        head = "".join(f'<th style="text-align:right;{"color:" + GOLD if p == current else ""}">'
+                       f'{p}{" ◀" if p == current else ""}</th>' for p in phases)
+        body = ""
+        for r in rows:
+            cells = ""
+            for p in phases:
+                v = r["by_phase"].get(p)
+                if not v:
+                    cells += f'<td style="text-align:right;color:{GREY}">—</td>'
+                    continue
+                x, t = (v["excess"], v["t"]) if v["excess"] is not None else (v["mean"], None)
+                strong = t is not None and abs(t) >= 2
+                col = (GREEN if x > 0 else RED) if strong or t is None else GREY
+                tip = (f'mean {v["mean"]:+.2f}%/mo · hit {v["hit"]}% · vol {v["vol"]}% · n={v["n"]}'
+                       + (f' · t {t:+.1f}' if t is not None else ""))
+                bg = f"background:{CARD};" if p == current else ""
+                cells += (f'<td title="{tip}" class="mono" style="text-align:right;{bg}color:{col};'
+                          f'{"font-weight:700" if strong else ""}">{x:+.2f}'
+                          f'<span style="color:{GREY};font-size:10px"> {v["vol"]:.0f}v</span></td>')
+            body += (f'<tr><td style="font-size:12px">{r["label"]} <span style="color:{GREY};font-size:10px">'
+                     f'{r["ticker"]} · {r["since"]}+</span></td>{cells}</tr>')
+        tab.markdown(f'<table class="data-grid" style="width:100%"><thead><tr><th>{g}</th>{head}</tr></thead>'
+                     f'<tbody>{body}</tbody></table>', unsafe_allow_html=True)
+    st.caption("Average next-month return in excess of SPY (% per month; SPY row is its absolute return), grouped "
+               "by the cycle phase known at the time (one-month publication lag); small figure = annualised vol. "
+               "Bold/coloured only where |t| ≥ 2; hover a cell for mean, hit rate, n and t. Non-overlapping "
+               f"months from each ETF's inception (shown) through {d['as_of']}. Over this sample, phase sorts "
+               "risk far more than return: few cells clear |t| ≥ 2, and equities still averaged positive in "
+               "Downturn because markets price the phase before the data confirm it. Treat as a tilt, not a signal.")
 
 
 def _nowcast_section() -> None:

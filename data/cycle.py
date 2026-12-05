@@ -150,7 +150,57 @@ def cycle_board() -> dict:
     return out
 
 
+PHASES = ("Recovery", "Expansion", "Slowdown", "Downturn")
+
+
+def phase_returns(monthly_px: pd.DataFrame, phase: pd.Series, bench: str = "SPY",
+                  lag: int = 1) -> dict:
+    """Next-month return of each column, grouped by the cycle phase known beforehand.
+
+    ``phase`` is indexed by data month (month-start). Data for month m are published
+    during m+1, so the phase is treated as known at the end of month m+``lag`` and
+    scored against the return over the month after that — no look-ahead beyond the
+    use of revised data. Non-overlapping monthly returns, so t-stats are honest-ish.
+    Returns {ticker: {phase: {mean, excess, hit, n, t, vol}}}: means in % per month,
+    vol annualised %.
+    """
+    px = monthly_px.copy()
+    px.index = px.index.to_period("M")
+    nxt = (px.shift(-1) / px - 1) * 100            # return over month t+1, at row t
+    ph = phase.copy()
+    ph.index = ph.index.to_period("M") + lag       # row t = phase known at end of t
+    df = nxt.join(ph.rename("_phase"), how="inner").dropna(subset=["_phase"])
+    out: dict = {}
+    for tk in monthly_px.columns:
+        out[tk] = {}
+        for p, g in df.groupby("_phase"):
+            r = g[tk].dropna()
+            if len(r) < 6:
+                continue
+            ex = (r - g[bench].reindex(r.index)).dropna() if bench in g and tk != bench else None
+            sd = ex.std() if ex is not None and len(ex) > 1 else np.nan
+            out[tk][p] = {"mean": round(float(r.mean()), 2), "hit": round(float((r > 0).mean() * 100)),
+                          "n": int(len(r)), "vol": round(float(r.std() * np.sqrt(12)), 1),
+                          "excess": round(float(ex.mean()), 2) if ex is not None else None,
+                          "t": round(float(ex.mean() / (sd / np.sqrt(len(ex)))), 1)
+                          if ex is not None and sd > 0 else None}
+    return out
+
+
 if __name__ == "__main__":
+    # phase_returns lag: phase of data month m scores the return earned during month m+2.
+    mi = pd.date_range("2000-01-31", periods=10, freq="ME")
+    pxs = pd.DataFrame({"SPY": 100.0, "A": 100.0}, index=mi)
+    pxs.loc[mi[3]:, "A"] = 110.0                   # A jumps +10% during month 3
+    phs = pd.Series(["Expansion"] * 10, index=pd.date_range("2000-01-01", periods=10, freq="MS"))
+    phs.iloc[1] = "Downturn"                       # known end of month 2 -> scores month 3
+    phs.iloc[2:] = "Downturn"
+    one = phase_returns(pxs, phs)
+    assert one["A"]["Downturn"]["mean"] == round(10 / 7, 2), one   # months 3..9 scored, one is +10%
+    assert one["A"]["Downturn"]["excess"] == one["A"]["Downturn"]["mean"]
+    phs.iloc[1] = "Expansion"                      # move the jump month's label away
+    two = phase_returns(pxs, phs)
+    assert "Downturn" in two["A"] and two["A"]["Downturn"]["mean"] == 0.0, two
     # Self-check on synthetic data: phases, and lead_time recovers a known 6m lead.
     assert _phase(1, 1) == "Expansion" and _phase(1, -1) == "Slowdown"
     assert _phase(-1, -1) == "Downturn" and _phase(-1, 1) == "Recovery"

@@ -236,6 +236,17 @@ def load_cycle_board() -> dict:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
+def load_phase_returns() -> dict:
+    """Bucket returns by cycle phase, written by scripts/phase_backtest.py."""
+    import json
+    from pathlib import Path
+    try:
+        return json.loads((Path(__file__).resolve().parents[1] / "data" / "phase_returns.json").read_text())
+    except Exception:
+        return {}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_inflation_nowcast() -> dict:
     from data.nowcasts import inflation_nowcast
     return inflation_nowcast()
