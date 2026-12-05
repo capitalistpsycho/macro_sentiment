@@ -76,6 +76,55 @@ def _z(x: pd.Series) -> pd.Series:
     return ((x - r.mean()) / r.std()).clip(-3, 3)
 
 
+# ── Real-time (ALFRED) signals — what was knowable when each month was first printed.
+# Each 6m change is taken INSIDE the vintage that first published the newer month, so
+# rebasings (e.g. INDPRO 2017=100) never contaminate a change. Market series aren't
+# revised. ponytail: ICSA (weekly) stays on revised data — its monthly real-time mean
+# needs a weekly vintage rebuild and its revisions are small; add if it ever matters.
+_REALTIME_SKIP = {"T10Y3M", "BAA10Y", "^GSPC", "ICSA"}
+
+
+def _alfred(sid: str) -> pd.DataFrame:
+    """Full revision history: [date, value, rs, re] (ISO strings compare correctly)."""
+    import requests
+    from data.fred import FRED_BASE, _api_key
+    rows, offset = [], 0
+    while True:
+        r = requests.get(f"{FRED_BASE}/series/observations", timeout=120, params={
+            "series_id": sid, "api_key": _api_key(), "file_type": "json", "output_type": 1,
+            "realtime_start": "1776-07-04", "realtime_end": "9999-12-31",
+            "observation_start": "1950-01-01", "limit": 100000, "offset": offset})
+        r.raise_for_status()
+        obs = r.json().get("observations", [])
+        rows += obs
+        if len(obs) < 100000:
+            break
+        offset += len(obs)
+    df = pd.DataFrame(rows, columns=["date", "value", "realtime_start", "realtime_end"])
+    df["value"] = pd.to_numeric(df["value"], errors="coerce")
+    return df.dropna().rename(columns={"realtime_start": "rs", "realtime_end": "re"})
+
+
+def realtime_signal(hist: pd.DataFrame, transform: str, sign: int) -> pd.Series:
+    """First-release signal per month from a revision history (see _alfred)."""
+    if hist.empty:
+        return pd.Series(dtype=float)
+    first = hist.loc[hist.groupby("date")["rs"].idxmin(), ["date", "value", "rs"]]
+    # A series' first vintage also carries its back history (printed years later): only
+    # months first released within 4 months of the month itself count as real-time.
+    first = first[pd.to_datetime(first["rs"]) <= pd.to_datetime(first["date"]) + pd.DateOffset(months=4)]
+    if transform == "level":
+        x = first.set_index("date")["value"]
+    else:
+        first["prior"] = (pd.to_datetime(first["date"]) - pd.DateOffset(months=6)).dt.strftime("%Y-%m-%d")
+        m = first.merge(hist, left_on="prior", right_on="date", suffixes=("", "_p"))
+        m = m[(m["rs_p"] <= m["rs"]) & (m["rs"] < m["re"])]            # prior value as of that vintage
+        m = m.set_index("date")
+        x = (m["value"] / m["value_p"] - 1) * 100 if transform == "pct" else m["value"] - m["value_p"]
+    x.index = pd.to_datetime(x.index)
+    return (sign * x).sort_index()
+
+
 def _phase(level: float, mom: float) -> str:
     if level >= 0:
         return "Expansion" if mom >= 0 else "Slowdown"
@@ -100,13 +149,23 @@ def lead_time(lead: pd.Series, coin: pd.Series, max_lag: int = 18) -> tuple[int,
     return k, round(float(corrs[k]), 2)
 
 
-def cycle_board() -> dict:
-    groups, z, rows = {}, {}, []
+def cycle_board(realtime: bool = False) -> dict:
+    """Live board. ``realtime=True`` swaps in first-release (ALFRED) signals wherever a
+    vintage exists, revised data before that — for backtests; slow (one API pull per series)."""
+    groups, z, rows, rt_from = {}, {}, [], {}
     for sid, label, group, tf, sign in INDICATORS:
         m = _monthly(sid)
         if len(m) < _MINP + 6:
             continue
         sig = _signal(m, tf, sign)
+        if realtime and sid not in _REALTIME_SKIP:
+            try:
+                rt = realtime_signal(_alfred(sid), tf, sign)
+            except Exception:
+                rt = pd.Series(dtype=float)
+            if not rt.empty:
+                rt_from[sid] = rt.index[0].strftime("%Y-%m")
+                sig = rt.combine_first(sig)
         zs = _z(sig)
         groups[sid], z[sid] = group, zs
         zz = zs.dropna()
@@ -126,6 +185,8 @@ def cycle_board() -> dict:
     hist = pd.DataFrame({"level": lead, "mom": mom}).dropna()
     hist["phase"] = [_phase(a, b) for a, b in zip(hist["level"], hist["mom"])]
     out = {"indicators": rows, "history": comp, "clock": hist}
+    if realtime:
+        out["realtime_from"] = rt_from
     for g in GROUPS:
         s = comp[g].dropna()
         if s.empty:
@@ -188,6 +249,14 @@ def phase_returns(monthly_px: pd.DataFrame, phase: pd.Series, bench: str = "SPY"
 
 
 if __name__ == "__main__":
+    # realtime_signal: vintage B rebases the series x2; changes must be taken within one vintage.
+    ms = pd.date_range("1999-07-01", "2000-02-01", freq="MS").strftime("%Y-%m-%d")
+    A = [(d, 100 + i, "2000-02-10", "2000-03-09") for i, d in enumerate(ms[:-1])]   # Jul..Jan, base 1
+    B = [(d, 2 * (100 + i), "2000-03-10", "9999-12-31") for i, d in enumerate(ms)]  # Jul..Feb, base 2
+    h = pd.DataFrame(A + B, columns=["date", "value", "rs", "re"])
+    rs_ = realtime_signal(h, "pct", 1)
+    assert abs(rs_["2000-01-01"] - (106 / 100 - 1) * 100) < 1e-9, rs_   # Jan first printed in A
+    assert abs(rs_["2000-02-01"] - (214 / 202 - 1) * 100) < 1e-9, rs_   # Feb in B: no x2 jump
     # phase_returns lag: phase of data month m scores the return earned during month m+2.
     mi = pd.date_range("2000-01-31", periods=10, freq="ME")
     pxs = pd.DataFrame({"SPY": 100.0, "A": 100.0}, index=mi)

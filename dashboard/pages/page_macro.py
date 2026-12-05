@@ -418,7 +418,9 @@ def _cycle_section() -> None:
                "rising/falling. Downturn means below trend and falling, which is not a recession call. "
                f"Share of months in an NBER recession, by phase: {nber}. "
                f"Leading composite peaks in correlation with coincident {ld.get('months', '—')}m ahead "
-               f"(r = {ld.get('corr', '—')}). Uses revised (final-vintage) data, so history looks cleaner than it did live.")
+               f"(r = {ld.get('corr', '—')}). This chart uses revised (final-vintage) data; a "
+               "rebuild from first-release (ALFRED) data agrees on the phase about 90% of the time since 1999 with "
+               "the same recession mapping, and the backtest below uses that real-time version.")
     _phase_returns_table(ph["phase"] if ph else None)
 
 
@@ -453,11 +455,14 @@ def _phase_returns_table(current: str | None) -> None:
         tab.markdown(f'<table class="data-grid" style="width:100%"><thead><tr><th>{g}</th>{head}</tr></thead>'
                      f'<tbody>{body}</tbody></table>', unsafe_allow_html=True)
     st.caption("Average next-month return in excess of SPY (% per month; SPY row is its absolute return), grouped "
-               "by the cycle phase known at the time (one-month publication lag); small figure = annualised vol. "
+               "by the cycle phase known at the time: rebuilt from first-release (ALFRED) data wherever a vintage "
+               "exists, with a one-month publication lag; small figure = annualised vol. "
                "Bold/coloured only where |t| ≥ 2; hover a cell for mean, hit rate, n and t. Non-overlapping "
-               f"months from each ETF's inception (shown) through {d['as_of']}. Over this sample, phase sorts "
-               "risk far more than return: few cells clear |t| ≥ 2, and equities still averaged positive in "
-               "Downturn because markets price the phase before the data confirm it. Treat as a tilt, not a signal.")
+               f"months from each ETF's inception (shown) through {d['as_of']}. Phase sorts risk more than "
+               "return: equities still averaged positive in Downturn because markets price the phase before the "
+               "data confirm it. The clearest pattern is in Expansion, where bonds, credit, TIPS and gold all "
+               "lagged SPY (t −2 to −3.5). Expect a few |t| ≥ 2 cells by chance across this many, so treat "
+               "isolated ones as noise and read it as a tilt, not a signal.")
 
 
 def _nowcast_section() -> None:

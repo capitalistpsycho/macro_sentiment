@@ -5,7 +5,8 @@ Joins the cycle clock from data/cycle.py (OECD method on the leading composite)
 to max-length yfinance history for sectors, styles, regions and asset classes,
 and scores non-overlapping next-month returns (and excess vs SPY) by the phase
 known at the time (1-month publication lag). ETF histories start 1993–2018, so
-read n before trusting a cell. Cycle data are revised (final vintage).
+read n before trusting a cell. The clock is rebuilt from first-release (ALFRED)
+data wherever a vintage exists — see cycle_board(realtime=True).
 
 Writes data/phase_returns.json (small, committed); the Macro page reads it.
 Re-run occasionally:  python scripts/phase_backtest.py
@@ -41,7 +42,7 @@ OUTLOOK = ROOT / "data" / "outlook.json"   # same download: trend/value/cycle gr
 
 def main() -> int:
     import yfinance as yf
-    board = cycle_board()
+    board = cycle_board(realtime=True)        # first-release (ALFRED) signals where vintages exist
     if not board:
         print("cycle board empty — run run_macro.py first")
         return 1
@@ -51,8 +52,12 @@ def main() -> int:
     px.index = pd.to_datetime(px.index).tz_localize(None)
     monthly = px.resample("ME").last()
     stats = phase_returns(monthly, board["clock"]["phase"])
+    rev = cycle_board()["clock"]["phase"]
+    both = rev.to_frame("rev").join(board["clock"]["phase"].rename("rt"), how="inner").loc["1999":]
     res = {"as_of": datetime.now().strftime("%Y-%m-%d"), "phases": list(PHASES),
            "current": board.get("phase", {}).get("phase"),
+           "realtime_from": board.get("realtime_from", {}),
+           "clock_agreement_pct": round(float((both["rev"] == both["rt"]).mean() * 100)) if len(both) else None,
            "groups": {g: [{"ticker": t, "label": n, "since": str(monthly[t].first_valid_index().year)
                            if t in monthly and monthly[t].notna().any() else None,
                            "by_phase": stats.get(t, {})} for t, n in rows]
