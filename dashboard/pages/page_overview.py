@@ -61,7 +61,8 @@ def _long_validation_table() -> None:
                "`python scripts/long_backtest.py`.")
 
 
-_OL_COLS = [("trend", "Trend 12-1m"), ("value", "5y return"), ("cycle", "Cycle edge"), ("composite", "Score")]
+_OL_COLS = [("trend", "Trend 12-1m"), ("value", "5y return"), ("cycle", "Cycle edge"), ("composite", "Score"),
+            ("vol", "Vol fcst"), ("tilt", "Tilt @10% vol")]
 
 
 def _outlook_grid() -> None:
@@ -77,8 +78,13 @@ def _outlook_grid() -> None:
         for k, name in _OL_COLS:
             name = v.get("value_label", name) if k == "value" else name
             x = gr.get(k)
-            sub = (f'<div style="font-size:10px;font-weight:400;color:{GREEN if x["t"] >= 2 else RED if x["t"] <= -2 else GREY}">'
-                   f'IC {x["ic"]:+.2f} · t {x["t"]:+.1f}</div>') if x else ""
+            if x and k == "vol":
+                sub = f'<div style="font-size:10px;font-weight:400;color:{GREY}">R² {x["r2"]:.2f}</div>'
+            elif x:
+                sub = (f'<div style="font-size:10px;font-weight:400;color:{GREEN if x["t"] >= 2 else RED if x["t"] <= -2 else GREY}">'
+                       f'IC {x["ic"]:+.2f} · t {x["t"]:+.1f}</div>')
+            else:
+                sub = ""
             head += f'<th style="text-align:right">{name}{sub}</th>'
         body = ""
         for r in v["rows"]:
@@ -89,6 +95,8 @@ def _outlook_grid() -> None:
                 (f'{val:+.2f}σ', pct_color(val)) if zval else (f'{val:+.0f}%', GREY),
                 (f'{cyc:+.2f}%/mo' if cyc is not None else "—", pct_color(cyc or 0)),
                 (f'{sc:+.2f}' if sc is not None else "—", GREEN if (sc or 0) > 0.5 else RED if (sc or 0) < -0.5 else WHITE),
+                (f'{r["vol"]:.0f}%' if r.get("vol") is not None else "—", GREY),
+                (f'{r["tilt"]:+.2f}' if r.get("tilt") is not None else "—", pct_color(r.get("tilt") or 0)),
             ]
             body += (f'<tr><td style="font-size:12px">{r["label"]} <span style="color:{GREY};font-size:10px">'
                      f'{r["ticker"]}</span></td>' + "".join(
@@ -105,6 +113,10 @@ def _outlook_grid() -> None:
                "Only asset classes are reliably ranked: trend and yield value both work and the composite is "
                "strongest (t ≈ 4); price-based 5y reversal ran the wrong way there. Nothing reliably ranks "
                "sectors, styles or regions, so read those tabs as context. "
+               "Vol fcst = RiskMetrics EWMA (λ 0.94) of daily returns, annualised; header R² = how much of next "
+               "month's realised (log) vol it explained historically. Scaling it by cycle phase was tested and "
+               "added nothing. Tilt = Score × 10% ÷ vol fcst: a risk-scaled sizing hint, so a calm bucket with a "
+               "modest score can outrank a volatile one. "
                f"Shiller CAPE ends {d.get('cape_through') or '—'} and is extended with the S&P price. "
                f"As of {d.get('as_of')}; rebuilt weekly by the seed refresh, or run "
                "`python scripts/phase_backtest.py`.")

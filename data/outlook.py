@@ -130,6 +130,36 @@ def load_value_inputs() -> tuple[dict, pd.Series, pd.Series]:
     return f, shiller_cape(), spx
 
 
+# ── Volatility forecast: RiskMetrics EWMA (λ = 0.94). Tested 2026-12: scaling it by a
+#    pooled, expanding-window cycle-phase multiplier added nothing (same R² and RMSE,
+#    multiplier ≈ 1) — phase "sorts vol" only because vol persists, which EWMA captures.
+_LAMBDA = 0.94
+
+
+def vol_panels(daily_px: pd.DataFrame) -> dict:
+    """Month-end panels (annualised %): EWMA forecast and the vol realised next month."""
+    r = np.log(daily_px / daily_px.shift(1))
+    ewma = np.sqrt(r.pow(2).ewm(alpha=1 - _LAMBDA, min_periods=60).mean() * 252) * 100
+    ewma = ewma.resample("ME").last()
+    g = r.groupby(r.index.to_period("M"))
+    real = (g.std() * np.sqrt(252) * 100).where(g.count() >= 15)
+    real.index = real.index.to_timestamp("M").normalize()
+    real = real.reindex(ewma.index).shift(-1)                   # vol realised over month t+1
+    return {"ewma": ewma, "realised_next": real}
+
+
+def grade_vol(fc: pd.DataFrame, real: pd.DataFrame, cols: list[str]) -> dict | None:
+    """Pooled log-vol fit: R² of log realised on log forecast, mean log error (bias), RMSE."""
+    a = np.log(fc[cols]).stack()
+    b = np.log(real[cols]).stack()
+    d = pd.concat([a, b], axis=1).dropna()
+    if len(d) < 100:
+        return None
+    e = d.iloc[:, 1] - d.iloc[:, 0]
+    return {"r2": round(float(d.corr().iloc[0, 1] ** 2), 3), "bias": round(float(e.mean()), 3),
+            "rmse": round(float(np.sqrt((e ** 2).mean())), 3), "n": int(len(d))}
+
+
 def _xs_z(df: pd.DataFrame) -> pd.DataFrame:
     return df.sub(df.mean(axis=1), axis=0).div(df.std(axis=1), axis=0)
 
@@ -155,11 +185,14 @@ def grade(signal: pd.DataFrame, monthly_px: pd.DataFrame, min_names: int = 4) ->
 
 
 def outlook(monthly_px: pd.DataFrame, groups: dict[str, list[tuple[str, str]]],
-            phase: pd.Series | None = None, value_z: dict[str, pd.DataFrame] | None = None) -> dict:
+            phase: pd.Series | None = None, value_z: dict[str, pd.DataFrame] | None = None,
+            vol: dict | None = None) -> dict:
     """Current signal readings + historical grades, per group.
 
     ``value_z`` maps a group name to a ts-z cheapness panel that replaces the default
     5y-reversal value signal for that group (the asset-class yield measures).
+    ``vol`` is ``vol_panels(daily_px)``: adds the EWMA forecast, its grade, and
+    tilt = score x 10% / forecast vol (a risk-scaled position hint).
     """
     base = signals(monthly_px, phase)
     res = {}
@@ -185,6 +218,13 @@ def outlook(monthly_px: pd.DataFrame, groups: dict[str, list[tuple[str, str]]],
         cur = [{"ticker": t, "label": label, **{k: cell(k, t) for k in SIGNALS},
                 "score": round(float(comp.at[last, t]), 2) if pd.notna(comp.at[last, t]) else None}
                for t, label in rows if t in cols]
+        if vol is not None:
+            grades["vol"] = grade_vol(vol["ewma"], vol["realised_next"], cols)
+            for r in cur:
+                vf = vol["ewma"][r["ticker"]].dropna()
+                r["vol"] = round(float(vf.iloc[-1]), 1) if not vf.empty else None
+                r["tilt"] = (round(r["score"] * 10 / r["vol"], 2)
+                             if r["score"] is not None and r["vol"] else None)
         cur.sort(key=lambda r: -(r["score"] if r["score"] is not None else -9))
         res[g] = {"rows": cur, "grades": grades,
                   "value_label": "Value z (cheap +)" if vz is not None else "5y return"}
@@ -212,6 +252,13 @@ if __name__ == "__main__":
     c2 = _cycle_signal(px2, ph, "SPY", 1)
     assert np.allclose(c1.iloc[:200].fillna(0), c2.iloc[:200].fillna(0)), "look-ahead in cycle signal"
     assert not np.allclose(c1.iloc[201:].fillna(0), c2.iloc[201:].fillna(0))
+    # vol_panels: a constant 20%-vol random walk forecasts ~20% and realises ~20%.
+    di = pd.bdate_range("2000-01-03", periods=2000)
+    walk = pd.DataFrame({"X": 100 * np.exp(np.cumsum(rng.normal(0, 0.20 / np.sqrt(252), 2000)))}, index=di)
+    vp = vol_panels(walk)
+    assert abs(vp["ewma"]["X"].iloc[-12:].mean() - 20) < 3, vp["ewma"].tail()
+    assert abs(vp["realised_next"]["X"].dropna().mean() - 20) < 1.5
+    assert np.isnan(vp["realised_next"]["X"].iloc[-1])          # next month not yet realised
     # asset_class_value: past Shiller's last month, CAPE scales with the S&P price.
     mi = pd.date_range("2020-01-31", periods=12, freq="ME")
     daily = lambda v: pd.Series(v, index=pd.date_range("2018-01-01", "2020-12-31", freq="D"))  # noqa: E731
