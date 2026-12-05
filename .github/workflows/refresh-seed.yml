@@ -67,11 +67,24 @@ jobs:
           FRED_KEY_PRESENT: ${{ secrets.FRED_API_KEY != '' }}
         run: python scripts/record_coverage.py
 
+      # Weekly (Fridays, or any manual run): regenerate the cycle-phase table and
+      # Outlook grid JSONs. Non-fatal so a yfinance hiccup never blocks the seed.
+      - name: Rebuild phase backtest & outlook (weekly)
+        continue-on-error: true
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%u)" = "5" ]; then
+            PYTHONPATH=. python scripts/phase_backtest.py
+          else
+            echo "Not Friday - skipping."
+          fi
+
       - name: Commit & push if changed
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/seed_macro.db data/refresh_status.json
+          git add data/seed_macro.db data/refresh_status.json data/phase_returns.json data/outlook.json
           if git diff --cached --quiet; then
             echo "Seed unchanged — nothing to commit."
           else
