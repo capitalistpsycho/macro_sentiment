@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from data.backtest import REGIME_UNIVERSES  # noqa: E402
 from data.cycle import PHASES, cycle_board, phase_returns  # noqa: E402
+from data.outlook import outlook  # noqa: E402
 from data.tickers import SECTOR_US  # noqa: E402
 
 UNIVERSE = {
@@ -35,6 +36,7 @@ UNIVERSE = {
     **REGIME_UNIVERSES,
 }
 OUT = ROOT / "data" / "phase_returns.json"
+OUTLOOK = ROOT / "data" / "outlook.json"   # same download: trend/value/cycle grid (data/outlook.py)
 
 
 def main() -> int:
@@ -56,6 +58,11 @@ def main() -> int:
                            "by_phase": stats.get(t, {})} for t, n in rows]
                       for g, rows in UNIVERSE.items()}}
     OUT.write_text(json.dumps(res, indent=1))
+    ol = outlook(monthly, UNIVERSE, board["clock"]["phase"])
+    OUTLOOK.write_text(json.dumps({"as_of": res["as_of"], "phase": res["current"], "groups": ol}, indent=1))
+    for g, v in ol.items():
+        print(f"{g:<18}", "  ".join(f"{k} {x['ic']:+.3f} (t {x['t']:+.1f})" if x else f"{k} —"
+                                     for k, x in v["grades"].items()))
     for g, rows in res["groups"].items():
         print(f"\n{g}")
         for r in rows:

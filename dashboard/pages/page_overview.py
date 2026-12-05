@@ -13,7 +13,7 @@ from dashboard.components import (
 from dashboard.polaris import render_polaris_bar
 from dashboard.page_data import (
     load_metrics, load_signals, load_context_percentiles, load_backtest,
-    load_narrative, load_analogues, load_valuation, load_track_record, load_long_validation,
+    load_narrative, load_analogues, load_valuation, load_track_record, load_long_validation, load_outlook,
 )
 
 _LV_NAMES = {
@@ -59,6 +59,47 @@ def _long_validation_table() -> None:
                "strongly forecasts next-month volatility (negative IC = risk-on reading → calmer month) — "
                "read it as a risk-state gauge, not a return call. Regenerate with "
                "`python scripts/long_backtest.py`.")
+
+
+_OL_COLS = [("trend", "Trend 12-1m"), ("value", "5y return"), ("cycle", "Cycle edge"), ("composite", "Score")]
+
+
+def _outlook_grid() -> None:
+    d = load_outlook()
+    if not d.get("groups"):
+        return
+    st.markdown(section_header(f"OUTLOOK — TREND, VALUE & CYCLE BY BUCKET · PHASE: {(d.get('phase') or '—').upper()}"),
+                unsafe_allow_html=True)
+    for tab, (g, v) in zip(st.tabs(list(d["groups"])), d["groups"].items()):
+        gr = v["grades"]
+        head = "<th></th>"
+        for k, name in _OL_COLS:
+            x = gr.get(k)
+            sub = (f'<div style="font-size:10px;font-weight:400;color:{GREEN if x["t"] >= 2 else RED if x["t"] <= -2 else GREY}">'
+                   f'IC {x["ic"]:+.2f} · t {x["t"]:+.1f}</div>') if x else ""
+            head += f'<th style="text-align:right">{name}{sub}</th>'
+        body = ""
+        for r in v["rows"]:
+            cyc, sc, val = r["cycle"], r["score"], r["value"]
+            cells = [
+                (f'{r["trend"]:+.1f}%' if r["trend"] is not None else "—", pct_color(r["trend"] or 0)),
+                (f'{-val:+.0f}%' if val is not None else "—", GREY),
+                (f'{cyc:+.2f}%/mo' if cyc is not None else "—", pct_color(cyc or 0)),
+                (f'{sc:+.2f}' if sc is not None else "—", GREEN if (sc or 0) > 0.5 else RED if (sc or 0) < -0.5 else WHITE),
+            ]
+            body += (f'<tr><td style="font-size:12px">{r["label"]} <span style="color:{GREY};font-size:10px">'
+                     f'{r["ticker"]}</span></td>' + "".join(
+                         f'<td style="text-align:right;color:{c}" class="mono">{t}</td>' for t, c in cells) + "</tr>")
+        tab.markdown(f'<table class="data-grid" style="width:100%"><thead><tr>{head}</tr></thead>'
+                     f'<tbody>{body}</tbody></table>', unsafe_allow_html=True)
+    st.caption("Ranked within each group by Score = equal-weight average of cross-sectional z-scores of trend "
+               "(12-1m return), value (minus the 5y return: cheaper = higher) and cycle edge (the bucket's average "
+               "next-month excess vs SPY in today's phase, from past months only). Header = each signal's monthly "
+               "rank IC vs next-month return within the group, over each ETF's history; colour = |t| ≥ 2. "
+               "Over this sample only trend works, and only across asset classes; 5y reversal ran the wrong way "
+               "there (winners kept winning), and nothing reliably ranks sectors, styles or regions. Use the score "
+               f"as a tilt and conversation starter, not a forecast. As of {d.get('as_of')}; regenerate with "
+               "`python scripts/phase_backtest.py`.")
 
 
 def _level(m, tk):
@@ -247,6 +288,8 @@ def render(ctx: dict) -> None:
         st.markdown(_quad_card("Style", _quadrant_style(m)), unsafe_allow_html=True)
     with r2c2:
         st.markdown(_quad_card("Commodities", _quadrant_commodities(m)), unsafe_allow_html=True)
+
+    _outlook_grid()
 
     # ── Regime playbook (historical forward returns) ───────────────────────
     bt = load_backtest("regime")

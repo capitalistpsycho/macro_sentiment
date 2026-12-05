@@ -235,15 +235,25 @@ def load_cycle_board() -> dict:
     return cycle_board()
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def load_phase_returns() -> dict:
-    """Bucket returns by cycle phase, written by scripts/phase_backtest.py."""
+def _data_json(name: str) -> dict:
     import json
     from pathlib import Path
     try:
-        return json.loads((Path(__file__).resolve().parents[1] / "data" / "phase_returns.json").read_text())
+        return json.loads((Path(__file__).resolve().parents[1] / "data" / name).read_text())
     except Exception:
         return {}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_phase_returns() -> dict:
+    """Bucket returns by cycle phase, written by scripts/phase_backtest.py."""
+    return _data_json("phase_returns.json")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_outlook() -> dict:
+    """Trend/value/cycle outlook grid, written by scripts/phase_backtest.py."""
+    return _data_json("outlook.json")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
