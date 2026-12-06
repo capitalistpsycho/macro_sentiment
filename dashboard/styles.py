@@ -365,8 +365,25 @@ def badge(text: str, color: str = "grey") -> str:
     return f'<span class="badge badge-{color}">{text}</span>'
 
 
-def section_header(text: str) -> str:
-    return f'<div class="section-header">{text}</div>'
+_EVIDENCE = {   # how far a panel's reading has been tested
+    "edge": (GREEN, "Return edge"),       # forecasts returns out-of-sample, |t| ≥ 2
+    "risk": (AMBER, "Risk / vol signal"),  # forecasts volatility or drawdown risk, not returns
+    "lit": ("#7fa7d9", "Published model"),  # literature method, not graded in-house
+    "context": (GREY, "Context · not graded"),
+}
+
+
+def evidence_badge(kind: str, note: str = "") -> str:
+    col, label = _EVIDENCE[kind]
+    note = f" · {note}" if note else ""
+    return (f'<span style="display:inline-block;border:1px solid {col};color:{col};border-radius:10px;'
+            f'padding:0 8px;font-size:10px;font-weight:600;letter-spacing:0.5px;text-transform:none;'
+            f'vertical-align:middle;margin-left:8px;white-space:nowrap">{label}{note}</span>')
+
+
+def section_header(text: str, evidence: str = "", note: str = "") -> str:
+    badge = evidence_badge(evidence, note) if evidence else ""
+    return f'<div class="section-header">{text}{badge}</div>'
 
 
 def _color_for_pnl(val: float | None) -> str:

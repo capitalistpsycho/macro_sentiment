@@ -57,7 +57,8 @@ def _long_validation_table() -> None:
                "expanding historical mean (Welch–Goyal benchmark): ≤ 0 means no better than assuming the "
                "average return. Green = |t| ≥ 2. Finding: the Compass does **not** forecast returns, but "
                "strongly forecasts next-month volatility (negative IC = risk-on reading → calmer month) — "
-               "read it as a risk-state gauge, not a return call. Regenerate with "
+               "read it as a risk-state gauge, not a return call. "
+               f"Generated {meta.get('generated', '—')}; rebuilt weekly by the seed refresh, or run "
                "`python scripts/long_backtest.py`.")
 
 
@@ -69,7 +70,8 @@ def _outlook_grid() -> None:
     d = load_outlook()
     if not d.get("groups"):
         return
-    st.markdown(section_header(f"OUTLOOK — TREND, VALUE & CYCLE BY BUCKET · PHASE: {(d.get('phase') or '—').upper()}"),
+    st.markdown(section_header(f"OUTLOOK — TREND, VALUE & CYCLE BY BUCKET · PHASE: {(d.get('phase') or '—').upper()}",
+                                "edge", "asset classes only"),
                 unsafe_allow_html=True)
     for tab, (g, v) in zip(st.tabs(list(d["groups"])), d["groups"].items()):
         gr = v["grades"]
@@ -243,7 +245,8 @@ def render(ctx: dict) -> None:
     render_polaris_bar(ctx or {})
 
     # ── Risk gauge + drivers + regime ──────────────────────────────────────
-    st.markdown(section_header("MARKET CONDITIONS"), unsafe_allow_html=True)
+    st.markdown(section_header("MARKET CONDITIONS — RISK STATE", "risk", "forecasts next-month vol, not returns"),
+                unsafe_allow_html=True)
     g1, g2 = st.columns([1, 1.3])
     with g1:
         st.plotly_chart(risk_gauge(sig["risk_score"]), width='stretch',
@@ -251,7 +254,7 @@ def render(ctx: dict) -> None:
         rp = pctx.get("risk_pct")
         rp_txt = (f' · {rp:.0f}th %ile of past year' if rp is not None else '')
         st.markdown(f'<div style="text-align:center;color:{GREY};font-size:12px;margin-top:-12px">'
-                    f'Risk-On / Risk-Off composite{rp_txt}</div>', unsafe_allow_html=True)
+                    f'Risk-On / Risk-Off composite{rp_txt}<br>High = calmer markets ahead, not higher returns</div>', unsafe_allow_html=True)
     with g2:
         st.markdown(regime_badge(sig["regime"], sig["regime_desc"]), unsafe_allow_html=True)
         drivers = sig.get("risk_drivers", [])
@@ -269,9 +272,9 @@ def render(ctx: dict) -> None:
     cs_col = GREEN if cs >= 60 else (AMBER if cs >= 40 else RED)
     breadth_txt = fmt_pct(summ.get("breadth"), 0).replace("+", "")
     cp = pctx.get("compass_pct")
-    compass_sub = sig["macro_regime"]
+    compass_sub = "risk state · high = calmer next month"
     if cp is not None:
-        compass_sub = f'{sig["macro_regime"]} · {cp:.0f}th %ile'
+        compass_sub += f" · {cp:.0f}th %ile"
     bp = pctx.get("breadth_pct")
     breadth_sub = "ETFs above 200d MA" + (f' · {bp:.0f}th %ile' if bp is not None else "")
     vp = pctx.get("vix_pct")
@@ -281,7 +284,7 @@ def render(ctx: dict) -> None:
     regime_sub = (sig["macro_regime_desc"][:42] + "…") if sig["macro_regime_desc"] else ""
     st.markdown(
         f'<div style="display:flex;gap:12px;margin:14px 0">'
-        f'{stat_card("MacroCompass Score", f"{cs:.0f}/100", compass_sub, cs_col)}'
+        f'{stat_card("MacroCompass · Risk State", f"{cs:.0f}/100", compass_sub, cs_col)}'
         f'{stat_card("Market Breadth", breadth_txt, breadth_sub, WHITE)}'
         f'{stat_card("VIX", fmt_num(summ.get("vix_level"), 1), vix_sub, WHITE)}'
         f'{stat_card("Macro Regime", sig["macro_regime"], regime_sub, GOLD)}'
@@ -315,7 +318,7 @@ def render(ctx: dict) -> None:
     # ── Regime playbook (historical forward returns) ───────────────────────
     bt = load_backtest("regime")
     if bt and bt.get("_order"):
-        st.markdown(section_header("REGIME PLAYBOOK — HISTORICAL FORWARD RETURNS"),
+        st.markdown(section_header("REGIME PLAYBOOK — HISTORICAL FORWARD RETURNS", "context"),
                     unsafe_allow_html=True)
         st.markdown(_backtest_table(bt, sig["regime"]), unsafe_allow_html=True)
         st.caption("Average forward return and hit rate (% positive) of each index following days "
@@ -326,7 +329,7 @@ def render(ctx: dict) -> None:
     tr = load_track_record()
     rows_tr = {k: v for k, v in tr.items() if not k.startswith("_")}
     if rows_tr:
-        st.markdown(section_header("SIGNAL TRACK RECORD — DO OUR SIGNALS PREDICT RETURNS?"),
+        st.markdown(section_header("SIGNAL TRACK RECORD — DO OUR SIGNALS PREDICT RETURNS?", "context", "short sample"),
                     unsafe_allow_html=True)
         head = ("<tr><th>Signal</th><th style='text-align:right'>Info Coef.</th>"
                 "<th style='text-align:right'>High-reading fwd</th>"
@@ -355,7 +358,7 @@ def render(ctx: dict) -> None:
     # ── Historical analogues ───────────────────────────────────────────────
     an = load_analogues()
     if an.get("analogues"):
-        st.markdown(section_header("HISTORICAL ANALOGUES — WHEN DID NOW LOOK LIKE THIS?"),
+        st.markdown(section_header("HISTORICAL ANALOGUES — WHEN DID NOW LOOK LIKE THIS?", "context"),
                     unsafe_allow_html=True)
         head = ("<tr><th>Analogue date</th><th style='text-align:right'>Similarity</th>"
                 "<th>Regime then</th><th style='text-align:right'>S&P next month</th></tr>")
@@ -388,7 +391,7 @@ def render(ctx: dict) -> None:
         pcol = RED if pa > 15 else GREEN if pa < -15 else AMBER
         er = val["exp_annual_return"]
         ercol = GREEN if er >= 7 else AMBER if er >= 4 else RED
-        st.markdown(section_header("STRATEGIC VALUATION — LONG-RUN EXPECTED RETURN"),
+        st.markdown(section_header("STRATEGIC VALUATION — LONG-RUN EXPECTED RETURN", "lit", "multi-year horizon"),
                     unsafe_allow_html=True)
         st.markdown(
             f'<div style="display:flex;gap:12px;margin:6px 0">'

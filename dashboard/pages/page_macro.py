@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from dashboard.styles import GOLD, WHITE, GREY, GREEN, RED, AMBER, CARD, BORDER, section_header
+from dashboard.styles import GOLD, WHITE, GREY, GREEN, RED, AMBER, CARD, BORDER, section_header, evidence_badge
 from dashboard.components import (
     line_chart, trend_arrow, regime_badge, stat_card, pct_color, fmt_pct, fmt_num,
 )
@@ -16,6 +16,7 @@ from dashboard.page_data import (
     load_ensemble, load_wk_history, load_recession_risk, load_growth_at_risk,
     load_term_premium, load_net_liquidity, load_inflation_nowcast, load_macro_momentum,
     load_fragility, load_carry, load_trend, load_cycle_board, load_phase_returns,
+    load_outlook, load_long_validation,
 )
 from data import store, fixed_income as fi
 
@@ -42,6 +43,8 @@ def render(ctx: dict) -> None:
     m = load_metrics()
     sig = load_signals()
 
+    _glance_section(sig)
+
     # ── Economic event calendar ─────────────────────────────────────────────
     events = load_calendar(21)
     if events:
@@ -51,7 +54,7 @@ def render(ctx: dict) -> None:
                    "Position size into known event risk.")
 
     # ── Yield curve ────────────────────────────────────────────────────────
-    st.markdown(section_header("US YIELD CURVE — NOW vs 3 MONTHS AGO"), unsafe_allow_html=True)
+    st.markdown(section_header("US YIELD CURVE — NOW vs 3 MONTHS AGO", "context"), unsafe_allow_html=True)
     curve = fi.current_curve()
     c1, c2 = st.columns([1.4, 1])
     with c1:
@@ -81,7 +84,7 @@ def render(ctx: dict) -> None:
                               "", WHITE), unsafe_allow_html=True)
 
     # ── Curve spread history ───────────────────────────────────────────────
-    st.markdown(section_header("YIELD CURVE HISTORY — 10Y−3M SPREAD (2Y)"), unsafe_allow_html=True)
+    st.markdown(section_header("YIELD CURVE HISTORY — 10Y−3M SPREAD (2Y)", "context"), unsafe_allow_html=True)
     hist = fi.curve_spread_history(days=504)
     if not hist.empty:
         fig = line_chart([{"x": hist.index, "y": hist.values, "name": "10Y−3M", "color": GOLD}],
@@ -166,7 +169,7 @@ def render(ctx: dict) -> None:
     fci = sig.get("financial_conditions") or {}
     nc = sig.get("macro_nowcast") or {}
     if fci.get("nfci") is not None:
-        st.markdown(section_header("FINANCIAL CONDITIONS"), unsafe_allow_html=True)
+        st.markdown(section_header("FINANCIAL CONDITIONS", "risk", "drives the Growth-at-Risk tail"), unsafe_allow_html=True)
         nfci = fci["nfci"]
         nfci_col = GREEN if nfci < 0 else RED          # negative NFCI = loose/calm
         ddir = fci.get("nfci_dir")
@@ -268,7 +271,7 @@ def render(ctx: dict) -> None:
                        "tighter credit / higher leverage.")
 
     # ── Macro regime — real growth x inflation quadrant ────────────────────
-    st.markdown(section_header("MACRO REGIME — GROWTH × INFLATION"), unsafe_allow_html=True)
+    st.markdown(section_header("MACRO REGIME — GROWTH × INFLATION", "context", "no return edge since 2007"), unsafe_allow_html=True)
     q1, q2 = st.columns([1, 1])
     with q1:
         st.markdown(regime_badge(sig["macro_regime"], sig["macro_regime_desc"]),
@@ -316,11 +319,68 @@ def render(ctx: dict) -> None:
     _carry_trend_section()
 
 
+def _tile(label: str, value: str, sub: str, color: str, evidence: str, note: str = "") -> str:
+    return stat_card(label, value, f"{sub}<div style='margin:6px 0 0 -8px'>{evidence_badge(evidence, note)}</div>",
+                     color)
+
+
+def _glance_section(sig: dict) -> None:
+    """The handful of readings with a tested edge (or a published track record), first."""
+    st.markdown(section_header("MACRO AT A GLANCE — THE NUMBERS THAT MATTER"), unsafe_allow_html=True)
+    b, rr, fs = load_cycle_board(), load_recession_risk(), load_financial_stress()
+    ol = (load_outlook().get("groups") or {}).get("Asset classes") or {}
+    rows, gr = ol.get("rows") or [], ol.get("grades") or {}
+    lv = (load_long_validation().get("signals") or {}).get("compass") or {}
+    t1, t2 = [], []
+
+    ph = (b or {}).get("phase")
+    cyc = gr.get("cycle")
+    t1.append(_tile("Cycle phase", ph["phase"], f"{ph['months_in']}m in phase · leading {ph['level']:+.2f}σ, "
+                    f"3m {ph['mom']:+.2f}", _PHASE_COL[ph["phase"]], "edge",
+                    f"asset-class t {cyc['t']:+.1f}" if cyc else "")
+              if ph else stat_card("Cycle phase", "—"))
+    p = rr.get("curve_ebp_prob") if rr else None
+    t1.append(_tile("Recession odds · 12m", f"{p:.0f}%" if p is not None else "—",
+                    "curve + excess bond premium probit" + (" · Sahm TRIGGERED" if rr.get("sahm_triggered") else ""),
+                    _prob_col(p), "lit", "Fed Board 2019"))
+    c = fs.get("composite") if fs else None
+    t1.append(_tile("Financial stress", f"{c:.0f}/100" if c is not None else "—",
+                    fs.get("composite_label", "") if fs else "",
+                    GREEN if (c or 0) < 35 else AMBER if (c or 0) < 65 else RED, "risk", "GaR tail driver"))
+    cs = sig.get("compass_score")
+    t1.append(_tile("MacroCompass (risk state)", f"{cs:.0f}/100" if cs is not None else "—",
+                    "high = calmer next month, not higher returns",
+                    GREEN if (cs or 0) >= 60 else AMBER if (cs or 0) >= 40 else RED, "risk",
+                    f"vol IC {lv['vol_ic']:+.2f}, t {lv['vol_t']:+.1f}" if lv else ""))
+
+    spy = next((r for r in rows if r["ticker"] == "SPY"), None)
+    vg = gr.get("vol")
+    t2.append(_tile("S&P vol forecast · next month", f"{spy['vol']:.0f}%" if spy and spy.get("vol") else "—",
+                    "EWMA λ 0.94, annualised", WHITE, "risk", f"R² {vg['r2']:.2f}" if vg else ""))
+    ranked = sorted((r for r in rows if r.get("tilt") is not None), key=lambda r: r["tilt"], reverse=True)
+    comp = gr.get("composite")
+    note = f"t {comp['t']:+.1f}" if comp else ""
+    for lbl, pick, col in (("Top asset-class tilt", ranked[:2], GREEN), ("Bottom asset-class tilt", ranked[-2:][::-1], RED)):
+        t2.append(_tile(lbl, " · ".join(r["ticker"] for r in pick) or "—",
+                        " · ".join(f"{r['label']} {r['tilt']:+.2f}" for r in pick), col, "edge", note))
+    t2.append(_tile("Growth × inflation regime", sig.get("macro_regime", "—"),
+                    (sig.get("macro_regime_desc") or "")[:48], GOLD, "context"))
+    for row in (t1, t2):
+        st.markdown(f'<div style="display:flex;gap:12px;margin:6px 0">{"".join(row)}</div>',
+                    unsafe_allow_html=True)
+    st.caption("Badges say how far each number has been tested. **Return edge** = forecasts next-month relative "
+               "returns out-of-sample (|t| ≥ 2). **Risk / vol signal** = forecasts volatility or tail risk, not "
+               "direction. **Published model** = an academic or Fed method, not re-graded here. **Context** = "
+               "descriptive only. Tilts come from the Outlook grid on Overview (score × 10% ÷ vol). The phase here "
+               "uses revised data; its t-stat comes from the first-release version, which agrees about 90% of the "
+               "time. Everything below is the full detail.")
+
+
 def _carry_trend_section() -> None:
     carry, trend = load_carry(), load_trend()
     if not carry and not trend:
         return
-    st.markdown(section_header("CROSS-ASSET CARRY & TREND"), unsafe_allow_html=True)
+    st.markdown(section_header("CROSS-ASSET CARRY & TREND", "lit"), unsafe_allow_html=True)
     a, b = st.columns([1, 1.3])
     with a:
         if carry:
@@ -371,7 +431,7 @@ def _cycle_section() -> None:
     b = load_cycle_board()
     if not b:
         return
-    st.markdown(section_header("BUSINESS CYCLE — LEADING, COINCIDENT & LAGGING INDICATORS"),
+    st.markdown(section_header("BUSINESS CYCLE — LEADING, COINCIDENT & LAGGING INDICATORS", "edge", "asset-class cycle edge, real-time data"),
                 unsafe_allow_html=True)
     c = st.columns(4)
     ph = b.get("phase")
@@ -429,7 +489,7 @@ def _phase_returns_table(current: str | None) -> None:
     if not d:
         return
     phases = d["phases"]
-    st.markdown(section_header("WHAT WORKED NEXT — BUCKET RETURNS BY CYCLE PHASE"), unsafe_allow_html=True)
+    st.markdown(section_header("WHAT WORKED NEXT — BUCKET RETURNS BY CYCLE PHASE", "risk", "sorts vol more than returns"), unsafe_allow_html=True)
     for tab, (g, rows) in zip(st.tabs(list(d["groups"])), d["groups"].items()):
         head = "".join(f'<th style="text-align:right;{"color:" + GOLD if p == current else ""}">'
                        f'{p}{" ◀" if p == current else ""}</th>' for p in phases)
@@ -469,7 +529,7 @@ def _nowcast_section() -> None:
     inf, mom = load_inflation_nowcast(), load_macro_momentum()
     if not inf and not mom:
         return
-    st.markdown(section_header("NOWCASTS — INFLATION BEFORE THE PRINT & MACRO MOMENTUM"),
+    st.markdown(section_header("NOWCASTS — INFLATION BEFORE THE PRINT & MACRO MOMENTUM", "lit"),
                 unsafe_allow_html=True)
     a, b = st.columns(2)
     with a:
@@ -511,7 +571,7 @@ def _fragility_section() -> None:
     f = load_fragility()
     if not f:
         return
-    st.markdown(section_header("SYSTEMIC FRAGILITY — ABSORPTION RATIO & TURBULENCE"), unsafe_allow_html=True)
+    st.markdown(section_header("SYSTEMIC FRAGILITY — ABSORPTION RATIO & TURBULENCE", "lit"), unsafe_allow_html=True)
     c = st.columns(4)
     sh = f.get("ar_shift")
     c[0].markdown(stat_card("Absorption ratio", f"{f['absorption']:.2f}",
@@ -561,7 +621,7 @@ def _recession_gar_section() -> None:
     rr, gar = load_recession_risk(), load_growth_at_risk()
     if not rr and not gar:
         return
-    st.markdown(section_header("DOWNSIDE RISK — RECESSION PROBABILITY & GROWTH-AT-RISK"),
+    st.markdown(section_header("DOWNSIDE RISK — RECESSION PROBABILITY & GROWTH-AT-RISK", "lit"),
                 unsafe_allow_html=True)
     if rr:
         c = st.columns(4)
@@ -609,7 +669,7 @@ def _plumbing_section() -> None:
     tp, nl = load_term_premium(), load_net_liquidity()
     if not tp and not nl:
         return
-    st.markdown(section_header("RATES PLUMBING — TERM PREMIUM & FED NET LIQUIDITY"), unsafe_allow_html=True)
+    st.markdown(section_header("RATES PLUMBING — TERM PREMIUM & FED NET LIQUIDITY", "context"), unsafe_allow_html=True)
     a, b = st.columns(2)
     with a:
         if tp:
@@ -652,7 +712,7 @@ def _wk_section() -> None:
     h = load_wk_history()
     if not s.get("state") or h.empty:
         return
-    st.markdown(section_header("MARKET STATE — WK-MEANS STRESS INTENSITY"), unsafe_allow_html=True)
+    st.markdown(section_header("MARKET STATE — WK-MEANS STRESS INTENSITY", "lit"), unsafe_allow_html=True)
 
     stressed = s["state"] == "STRESSED"
     flip = h["stressed"].to_numpy()[::-1] != stressed  # True where the state differed
@@ -728,7 +788,7 @@ def _regime_positioning_section() -> None:
     al = load_allocation()
     if not tr and not al.get("tilts"):
         return
-    st.markdown(section_header("REGIME → POSITIONING"), unsafe_allow_html=True)
+    st.markdown(section_header("REGIME → POSITIONING", "context"), unsafe_allow_html=True)
     p1, p2 = st.columns([1, 1.2])
     with p1:
         if tr:
@@ -807,7 +867,7 @@ def _treasury_curve_section() -> None:
     curve, an = load_treasury_curve()
     if not curve:
         return
-    st.markdown(section_header("US TREASURY CURVE — FULL TERM STRUCTURE (FMP)"), unsafe_allow_html=True)
+    st.markdown(section_header("US TREASURY CURVE — FULL TERM STRUCTURE (FMP)", "context"), unsafe_allow_html=True)
     c1, c2 = st.columns([1.5, 1])
     with c1:
         xs = [p["tenor"] for p in curve]
@@ -847,7 +907,7 @@ def _rates_conditions_section() -> None:
     ex = load_rates_extras()
     inf, fund = ex["inflation"], ex["funding"]
     move = load_metrics().get("^MOVE", {}).get("close")
-    st.markdown(section_header("REAL YIELDS · INFLATION EXPECTATIONS · FUNDING"), unsafe_allow_html=True)
+    st.markdown(section_header("REAL YIELDS · INFLATION EXPECTATIONS · FUNDING", "context"), unsafe_allow_html=True)
     ry10 = inf.get("real_yield_10y")
     ry_chg = inf.get("real_yield_10y_1m_chg")
     ry_sub = ("rising — growth headwind" if (ry_chg or 0) > 0.05 else
@@ -877,7 +937,7 @@ def _credit_curve_section() -> None:
     rows = cc.get("curve") or []
     if not rows:
         return
-    st.markdown(section_header("CREDIT CURVE — OAS BY RATING (FRED / ICE BofA)"), unsafe_allow_html=True)
+    st.markdown(section_header("CREDIT CURVE — OAS BY RATING (FRED / ICE BofA)", "context"), unsafe_allow_html=True)
     head = ("<tr><th>Rating</th><th style='text-align:right'>OAS (%)</th>"
             "<th style='text-align:right'>Δ 1M</th><th style='text-align:right'>Percentile (6y)</th>"
             "<th>Positioning</th></tr>")
@@ -902,7 +962,7 @@ def _canada_section(m: dict) -> None:
     b = load_boc()
     if b.get("policy_rate") is None and b.get("usdcad") is None:
         return
-    st.markdown(section_header("CANADA — BoC, GoC CURVE & CAD"), unsafe_allow_html=True)
+    st.markdown(section_header("CANADA — BoC, GoC CURVE & CAD", "context"), unsafe_allow_html=True)
     spread = b.get("goc_ust_10y_spread")
     cad_read = ("GoC yields below US — a structural CAD headwind" if (spread or 0) < 0
                 else "GoC yields above US — CAD-supportive")
