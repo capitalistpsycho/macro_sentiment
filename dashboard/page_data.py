@@ -118,23 +118,34 @@ class _Empty(Exception):
     """Raised inside a cached loader so st.cache_data doesn't store a blank result."""
 
 
+_last_good: dict[tuple, dict] = {}   # process-wide; lost on a container restart
+
+
 def _uncached_if_empty(loader, *args) -> dict:
-    # Live Yahoo option chains fail transiently (rate limits, off-hours); caching
-    # that {} would blank the card for the whole TTL, so retry on the next rerun.
+    # Live Yahoo option chains fail transiently (rate limits, shared cloud IPs);
+    # caching that {} would blank the card for the whole TTL, so retry on the next
+    # rerun and meanwhile show the last good read, flagged stale.
+    key = (loader.__name__, *args)
     try:
-        return loader(*args)
+        val = loader(*args)
+        _last_good[key] = val
+        return val
     except _Empty:
-        return {}
+        hit = _last_good.get(key)
+        return {**hit, "stale": True} if hit else {}
+
+
+def _stamp(d: dict) -> dict:
+    if not d:
+        raise _Empty
+    import time
+    return {**d, "asof": time.strftime("%H:%M UTC", time.gmtime())}
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def _iv_skew_cached(ticker: str) -> dict:
     from data.options import iv_skew
-    return iv_skew(ticker) or _raise_empty()
-
-
-def _raise_empty():
-    raise _Empty
+    return _stamp(iv_skew(ticker))
 
 
 def load_iv_skew(ticker: str = "SPY") -> dict:
@@ -144,7 +155,7 @@ def load_iv_skew(ticker: str = "SPY") -> dict:
 @st.cache_data(ttl=1800, show_spinner=False)
 def _gamma_cached(ticker: str) -> dict:
     from data.options import dealer_gamma
-    return dealer_gamma(ticker) or _raise_empty()
+    return _stamp(dealer_gamma(ticker))
 
 
 def load_dealer_gamma(ticker: str = "SPY") -> dict:
@@ -305,7 +316,7 @@ def load_rate_paths() -> dict:
 @st.cache_data(ttl=1800, show_spinner=False)
 def _put_call_cached(ticker: str) -> dict:
     from data.options import put_call
-    return put_call(ticker) or _raise_empty()
+    return _stamp(put_call(ticker))
 
 
 def load_put_call(ticker: str = "SPY") -> dict:

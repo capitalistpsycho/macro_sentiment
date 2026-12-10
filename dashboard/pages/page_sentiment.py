@@ -153,6 +153,10 @@ def render(ctx: dict) -> None:
     else:
         st.info("Live options data unavailable right now (yfinance) — check back during market hours.")
     gx = load_dealer_gamma("SPY")
+    stale = [d["asof"] for d in (pc, sk, gx) if d and d.get("stale")]
+    if stale:
+        st.caption(f"Yahoo's options feed is throttled right now — showing the last good read from {min(stale)}. "
+                   "Retries on each refresh.")
     if gx:
         pos = gx["gex_bn"] > 0
         g1, g2, g3 = st.columns([1, 1, 2])

@@ -66,6 +66,18 @@ def test_grade_ic_sign_and_size():
     assert outlook.grade(nxt.iloc[:20], px) is None   # under 24 months: no grade
 
 
+def test_options_memo_skips_empty_yahoo_responses():
+    # A throttled cloud IP gets an empty expiry list, not an error; it must not stick for the TTL.
+    from data import options
+    options.time.sleep = lambda s: None
+    calls = iter([[], [], ["2026-12-19"]])
+    fn = lambda: next(calls)
+    assert options._cached(("t_exps",), fn) == []           # empty, retried once, still empty
+    assert ("t_exps",) not in options._memo
+    assert options._cached(("t_exps",), fn) == ["2026-12-19"]
+    assert options._cached(("t_exps",), lambda: []) == ["2026-12-19"]  # good value now memoised
+
+
 if __name__ == "__main__":
     tests = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
     for f in tests:

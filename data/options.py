@@ -25,14 +25,25 @@ _MEMO_TTL = 300
 _memo: dict[tuple, tuple[float, object]] = {}
 
 
+def _empty(v) -> bool:
+    if hasattr(v, "calls"):
+        return v.calls.empty and v.puts.empty
+    return not v
+
+
 def _retry(fn, *args):
-    """Call fn, backing off once if Yahoo rate-limits ("Too Many Requests")."""
+    """Call fn, backing off once if Yahoo rate-limits. Throttled (shared cloud) IPs
+    often get an empty payload rather than an error, so an empty result retries too."""
     from yfinance.exceptions import YFRateLimitError
     try:
-        return fn(*args)
+        val = fn(*args)
     except YFRateLimitError:
         time.sleep(3)
         return fn(*args)
+    if _empty(val):
+        time.sleep(2)
+        val = fn(*args)
+    return val
 
 
 def _cached(key: tuple, fn, *args):
@@ -40,7 +51,8 @@ def _cached(key: tuple, fn, *args):
     if hit and time.time() - hit[0] < _MEMO_TTL:
         return hit[1]
     val = _retry(fn, *args)
-    _memo[key] = (time.time(), val)
+    if not _empty(val):  # never memoise a blocked/empty response
+        _memo[key] = (time.time(), val)
     return val
 
 
