@@ -9,9 +9,14 @@ name: Refresh macro seed
 
 on:
   schedule:
-    # 22:30 UTC on weekdays — safely after the US cash close year-round
-    # (16:00 ET = 20:00/21:00 UTC), with a buffer for data to settle.
-    - cron: "30 22 * * 1-5"
+    # GitHub's scheduler is best-effort: a single 22:30 slot started 5–23h late
+    # (Nov–Dec 2026). Several slots race; the gate job lets the first one after
+    # the close do the work and the rest exit in seconds.
+    - cron: "40 21 * * 1-5"
+    - cron: "10 23 * * 1-5"
+    - cron: "20 1 * * 2-6"
+    - cron: "20 4 * * 2-6"
+    - cron: "20 8 * * 2-6"
   workflow_dispatch: {}   # allow manual runs from the Actions tab
 
 # Avoid overlapping runs racing on the same commit.
@@ -23,12 +28,48 @@ permissions:
   contents: write   # needed to push the updated seed
 
 jobs:
+  # Target = the latest US close (weekday 21:30 UTC, after the 16:00 ET close in
+  # both EST and EDT). Skip if the committed seed already covers it.
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.g.outputs.run }}
+      weekly: ${{ steps.g.outputs.weekly }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}   # latest main, not the commit the trigger was queued on
+          sparse-checkout: data/refresh_status.json
+          sparse-checkout-cone-mode: false
+      - id: g
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import datetime as dt, json, os
+          now = dt.datetime.now(dt.timezone.utc)
+          t = now.replace(hour=21, minute=30, second=0, microsecond=0)
+          if t > now:
+              t -= dt.timedelta(days=1)
+          while t.weekday() > 4:
+              t -= dt.timedelta(days=1)
+          last = dt.datetime.fromisoformat(json.load(open("data/refresh_status.json"))["refreshed_at"])
+          manual = os.environ["EVENT"] == "workflow_dispatch"
+          print(f"run={str(manual or last < t).lower()}")
+          print(f"weekly={str(manual or t.weekday() == 4).lower()}")  # Friday's close
+          EOF
+          cat "$GITHUB_OUTPUT"
+
   refresh:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}   # so the push isn't rejected after an earlier slot's commit
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -67,18 +108,18 @@ jobs:
           FRED_KEY_PRESENT: ${{ secrets.FRED_API_KEY != '' }}
         run: python scripts/record_coverage.py
 
-      # Weekly (Fridays, or any manual run): regenerate the cycle-phase table, the
+      # Weekly (refreshing Friday's close, or any manual run): regenerate the cycle-phase table, the
       # Outlook grid and the 2007+ signal validation JSONs. Non-fatal so a yfinance hiccup never blocks the seed.
       - name: Rebuild phase backtest, outlook & long validation (weekly)
         continue-on-error: true
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%u)" = "5" ]; then
+          if [ "${{ needs.gate.outputs.weekly }}" = "true" ]; then
             PYTHONPATH=. python scripts/phase_backtest.py
             PYTHONPATH=. python scripts/long_backtest.py
           else
-            echo "Not Friday - skipping."
+            echo "Not Friday's close - skipping."
           fi
 
       - name: Commit & push if changed
