@@ -78,6 +78,25 @@ def test_options_memo_skips_empty_yahoo_responses():
     assert options._cached(("t_exps",), lambda: []) == ["2026-12-19"]  # good value now memoised
 
 
+def test_publish_keeps_journal_local_and_out_of_seed():
+    import sqlite3, tempfile, os
+    from scripts.publish_seed import merge, strip_private
+    d = tempfile.mkdtemp()
+    seed, local, out = (os.path.join(d, f) for f in ("seed.db", "local.db", "out.db"))
+    for p in (seed, local):
+        c = sqlite3.connect(p)
+        c.execute("CREATE TABLE daily_prices (ticker TEXT, date TEXT, close REAL, PRIMARY KEY (ticker, date))")
+        c.commit(); c.close()
+    c = sqlite3.connect(local)
+    c.execute("CREATE TABLE pm_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, date TEXT, regime TEXT, note TEXT)")
+    c.execute("INSERT INTO pm_journal (ts, date, regime, note) VALUES ('t', '2026-12-01', 'RISK-ON', 'private')")
+    c.commit(); c.close()
+    merge(seed, local, out)          # seed already stripped -> local notes must survive in the merged cache copy
+    assert sqlite3.connect(out).execute("SELECT note FROM pm_journal").fetchall() == [("private",)]
+    strip_private(out)
+    assert not sqlite3.connect(out).execute("SELECT name FROM sqlite_master WHERE name='pm_journal'").fetchall()
+
+
 if __name__ == "__main__":
     tests = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
     for f in tests:

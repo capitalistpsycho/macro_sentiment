@@ -96,7 +96,10 @@ jobs:
           python run_macro.py --full
 
       - name: Update seed snapshot
-        run: cp cache/macro.db data/seed_macro.db
+        # The repo is public: PM journal notes never go into the published seed.
+        run: |
+          cp cache/macro.db data/seed_macro.db
+          python -c "from scripts.publish_seed import strip_private; strip_private('data/seed_macro.db')"
 
       # Every source degrades gracefully when its key is missing, so a green run
       # proves nothing about coverage — FMP silently skipped for two months. This

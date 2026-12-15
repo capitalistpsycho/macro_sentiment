@@ -17,6 +17,9 @@ silently destroys the other side's history — so this unions them instead:
 Every table except pm_journal has a natural primary key, so INSERT OR REPLACE
 is a clean union; the journal is deduped on (date, note) because both runners
 log the same auto regime-change note at different timestamps.
+
+The repo is public, so the journal (PM notes) stays in the local cache only and
+is stripped from the published seed.
 """
 
 from __future__ import annotations
@@ -35,6 +38,16 @@ SEED = os.path.join(ROOT, "data", "seed_macro.db")
 STATUS = os.path.join("data", "refresh_status.json")
 
 SKIP_TABLES = {"sqlite_sequence", "pm_journal"}
+PRIVATE_TABLES = ("pm_journal",)   # never published: the repo is public
+
+
+def strip_private(path: str) -> None:
+    con = sqlite3.connect(path)
+    for t in PRIVATE_TABLES:
+        con.execute(f"DROP TABLE IF EXISTS {t}")
+    con.commit()
+    con.execute("VACUUM")
+    con.close()
 
 
 def git(*args: str, check: bool = True) -> str:
@@ -71,7 +84,9 @@ def merge(seed: str, local: str, out: str) -> dict:
         after = con.execute(f"SELECT COUNT(*) FROM main.{t}").fetchone()[0]
         report[t] = (before, after)
 
-    if "pm_journal" in local_tables and "pm_journal" in seed_tables:
+    if "pm_journal" in local_tables:
+        if "pm_journal" not in seed_tables:  # seed is stripped; keep local notes in the cache copy
+            con.execute(con.execute("SELECT sql FROM loc.sqlite_master WHERE name='pm_journal'").fetchone()[0])
         before = con.execute("SELECT COUNT(*) FROM main.pm_journal").fetchone()[0]
         seen = {r for r in con.execute("SELECT date, note FROM main.pm_journal")}
         for ts, date, regime, note in con.execute(
@@ -138,8 +153,9 @@ def main() -> int:
         print(f"\nDry run — merged DB left at {tmp}, nothing committed.")
         return 0
 
-    shutil.copyfile(tmp, SEED)
     shutil.copyfile(tmp, CACHE)
+    shutil.copyfile(tmp, SEED)
+    strip_private(SEED)
 
     # Gate on the seed: refresh_status.json carries a timestamp that always
     # differs, so writing it first would commit noise on a no-op publish.
