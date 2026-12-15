@@ -1,8 +1,8 @@
 {
-  "refreshed_at": "2026-12-15T03:34:48Z",
+  "refreshed_at": "2026-12-15T04:23:31Z",
   "keys_present": {
-    "FRED_API_KEY": true,
-    "FMP_API_KEY": true
+    "FRED_API_KEY": false,
+    "FMP_API_KEY": false
   },
   "coverage": {
     "prices": {

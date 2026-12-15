@@ -5,7 +5,7 @@
   "months": 235,
   "horizon": "1M non-overlapping",
   "benchmark": "expanding historical mean (Welch\u2013Goyal)",
-  "generated": "2026-12-14"
+  "generated": "2026-12-15"
  },
  "signals": {
   "dim_equity_momentum": {
@@ -29,17 +29,6 @@
    "spread": 0.39,
    "vol_ic": -0.094,
    "vol_t": -1.44
-  },
-  "dim_regional": {
-   "ic": -0.014,
-   "t": -0.21,
-   "n": 235,
-   "oos_r2": 0.0,
-   "high_mean": 0.8,
-   "low_mean": 0.96,
-   "spread": -0.16,
-   "vol_ic": -0.008,
-   "vol_t": -0.12
   },
   "dim_yield_curve": {
    "ic": -0.053,
@@ -86,26 +75,26 @@
    "vol_t": -2.78
   },
   "compass": {
-   "ic": -0.014,
-   "t": -0.21,
+   "ic": -0.022,
+   "t": -0.34,
    "n": 235,
-   "oos_r2": -0.07,
-   "high_mean": 1.12,
-   "low_mean": 1.03,
-   "spread": 0.09,
-   "vol_ic": -0.261,
-   "vol_t": -4.13
+   "oos_r2": -0.16,
+   "high_mean": 1.04,
+   "low_mean": 1.01,
+   "spread": 0.03,
+   "vol_ic": -0.259,
+   "vol_t": -4.09
   },
   "compass_equal": {
-   "ic": -0.004,
-   "t": -0.06,
+   "ic": -0.018,
+   "t": -0.27,
    "n": 235,
-   "oos_r2": -0.24,
-   "high_mean": 1.18,
-   "low_mean": 0.87,
-   "spread": 0.31,
-   "vol_ic": -0.277,
-   "vol_t": -4.4
+   "oos_r2": -0.52,
+   "high_mean": 0.99,
+   "low_mean": 0.86,
+   "spread": 0.12,
+   "vol_ic": -0.27,
+   "vol_t": -4.28
   },
   "risk_score": {
    "ic": -0.038,
