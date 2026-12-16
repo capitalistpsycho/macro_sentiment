@@ -1,13 +1,13 @@
 {
-  "refreshed_at": "2026-12-15T04:23:31Z",
+  "refreshed_at": "2026-12-16T00:28:18Z",
   "keys_present": {
     "FRED_API_KEY": false,
     "FMP_API_KEY": false
   },
   "coverage": {
     "prices": {
-      "rows": 61175,
-      "latest": "2026-12-15"
+      "rows": 61274,
+      "latest": "2026-12-16"
     },
     "fred": {
       "rows": 27762,
@@ -18,12 +18,12 @@
       "latest": "2026-12-14"
     },
     "boc": {
-      "rows": 9627,
-      "latest": "2026-12-14"
+      "rows": 9633,
+      "latest": "2026-12-15"
     },
     "signals": {
-      "rows": 454,
-      "latest": "2026-12-15"
+      "rows": 455,
+      "latest": "2026-12-16"
     },
     "cot": {
       "rows": 736,
