@@ -14,7 +14,13 @@ import pytz
 import streamlit as st
 
 # Project root on path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _ROOT)
+# Streamlit only reloads changed modules inside dashboard/ or on PYTHONPATH. Without
+# this, a push that touches data/ (applied in place on Streamlit Cloud) leaves the old
+# data.* modules loaded until a reboot.
+if _ROOT not in os.environ.get("PYTHONPATH", "").split(os.pathsep):
+    os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (_ROOT, os.environ.get("PYTHONPATH")) if p)
 
 st.set_page_config(
     page_title="Taynton Bay Capital — Macro Compass",
@@ -241,8 +247,9 @@ def render_page(page: str, ctx: dict) -> None:
 
 
 def main() -> None:
-    from data.db import sync_seed
-    if sync_seed():           # a newer seed was pulled in: drop data cached from the old one
+    from data import db
+    # getattr: survive a half-updated process (new app.py, old data.db) instead of crashing
+    if getattr(db, "sync_seed", lambda: False)():   # newer seed pulled in: drop data cached from the old one
         st.cache_data.clear()
     maybe_autorefresh()
     render_header()
