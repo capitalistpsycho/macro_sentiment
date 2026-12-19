@@ -25,21 +25,50 @@ DB_PATH = os.environ.get("NORTHSTAR_MACRO_DB", os.path.join(_ROOT, "cache", "mac
 # seed once per process to ship history. Refresh it with:
 #   cp cache/macro.db data/seed_macro.db && git commit
 _SEED_PATH = os.path.join(_ROOT, "data", "seed_macro.db")
-_seeded = False
+_STAMP_PATH = DB_PATH + ".seed"   # which seed the cache was restored from
+
+# Streamlit Cloud pulls new commits in place without wiping cache/, so a seed that
+# changes after first boot must be re-copied. Never locally: there cache/macro.db is
+# the live DB (journal, local-only rows) and a `git pull` must not overwrite it.
+# ponytail: cloud detected by its /mount/src checkout path; MACRO_SEED_SYNC overrides.
+_SYNC = os.environ.get("MACRO_SEED_SYNC", "1" if _ROOT.startswith("/mount/src") else "0") == "1"
 
 
-def _ensure_db_file() -> None:
-    """Restore the committed seed into the cache path if no live DB exists yet."""
-    global _seeded
-    if _seeded:
-        return
-    _seeded = True
+def _seed_stamp() -> str:
+    st = os.stat(_SEED_PATH)
+    return f"{st.st_size}:{st.st_mtime_ns}"
+
+
+def _ensure_db_file(sync: bool = False) -> bool:
+    """Restore the committed seed into the cache path if no live DB exists yet, or
+    (with sync) if the seed changed since it was restored. True if it copied."""
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    if not os.path.exists(DB_PATH) and os.path.exists(_SEED_PATH):
+    if not os.path.exists(_SEED_PATH):
+        return False
+    stamp = _seed_stamp()
+    if os.path.exists(DB_PATH):
+        if not sync:
+            return False
         try:
-            shutil.copy2(_SEED_PATH, DB_PATH)
-        except Exception:
+            with open(_STAMP_PATH) as f:
+                if f.read() == stamp:
+                    return False
+        except OSError:
             pass
+    try:
+        tmp = DB_PATH + ".tmp"
+        shutil.copy2(_SEED_PATH, tmp)
+        os.replace(tmp, DB_PATH)   # atomic: open connections keep the old file
+        with open(_STAMP_PATH, "w") as f:
+            f.write(stamp)
+        return True
+    except Exception:
+        return False
+
+
+def sync_seed() -> bool:
+    """Call once per app run; True means the data changed and caches should clear."""
+    return _ensure_db_file(sync=_SYNC)
 
 
 @contextmanager

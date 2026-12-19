@@ -97,6 +97,28 @@ def test_publish_keeps_journal_local_and_out_of_seed():
     assert not sqlite3.connect(out).execute("SELECT name FROM sqlite_master WHERE name='pm_journal'").fetchall()
 
 
+def test_seed_sync_recopies_on_cloud_never_locally():
+    import os, tempfile, time
+    from data import db
+    d = tempfile.mkdtemp()
+    seed, cache = os.path.join(d, "seed.db"), os.path.join(d, "cache", "macro.db")
+    saved = db._SEED_PATH, db.DB_PATH, db._STAMP_PATH, db._SYNC
+    db._SEED_PATH, db.DB_PATH, db._STAMP_PATH = seed, cache, cache + ".seed"
+    try:
+        open(seed, "w").write("v1")
+        db._SYNC = True
+        assert db.sync_seed() and open(cache).read() == "v1"   # first boot restores
+        assert not db.sync_seed()                               # unchanged seed: no copy
+        time.sleep(0.01); open(seed, "w").write("v2-new")       # git pull lands a new seed
+        assert db.sync_seed() and open(cache).read() == "v2-new"
+        db._SYNC = False                                        # local: live DB is never overwritten
+        open(cache, "w").write("local-live")
+        open(seed, "w").write("v3")
+        assert not db.sync_seed() and open(cache).read() == "local-live"
+    finally:
+        db._SEED_PATH, db.DB_PATH, db._STAMP_PATH, db._SYNC = saved
+
+
 if __name__ == "__main__":
     tests = [f for n, f in sorted(globals().items()) if n.startswith("test_")]
     for f in tests:

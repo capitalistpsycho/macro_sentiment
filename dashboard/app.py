@@ -241,6 +241,9 @@ def render_page(page: str, ctx: dict) -> None:
 
 
 def main() -> None:
+    from data.db import sync_seed
+    if sync_seed():           # a newer seed was pulled in: drop data cached from the old one
+        st.cache_data.clear()
     maybe_autorefresh()
     render_header()
     render_nav()
