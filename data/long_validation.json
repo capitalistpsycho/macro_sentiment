@@ -5,118 +5,118 @@
   "months": 235,
   "horizon": "1M non-overlapping",
   "benchmark": "expanding historical mean (Welch\u2013Goyal)",
-  "generated": "2026-12-16"
+  "generated": "2026-12-19"
  },
  "signals": {
   "dim_equity_momentum": {
-   "ic": 0.038,
-   "t": 0.58,
+   "ic": 0.034,
+   "t": 0.51,
    "n": 235,
-   "oos_r2": -0.86,
+   "oos_r2": -0.87,
    "high_mean": 1.03,
-   "low_mean": 0.72,
-   "spread": 0.31,
-   "vol_ic": -0.262,
-   "vol_t": -4.15
+   "low_mean": 0.76,
+   "spread": 0.27,
+   "vol_ic": -0.264,
+   "vol_t": -4.18
   },
   "dim_style": {
-   "ic": 0.064,
-   "t": 0.98,
+   "ic": 0.059,
+   "t": 0.9,
    "n": 235,
-   "oos_r2": 0.23,
+   "oos_r2": 0.11,
    "high_mean": 1.14,
-   "low_mean": 0.75,
-   "spread": 0.39,
-   "vol_ic": -0.094,
-   "vol_t": -1.44
+   "low_mean": 0.78,
+   "spread": 0.36,
+   "vol_ic": -0.096,
+   "vol_t": -1.48
   },
   "dim_regional": {
    "ic": -0.014,
-   "t": -0.21,
+   "t": -0.22,
    "n": 235,
    "oos_r2": 0.0,
    "high_mean": 0.8,
-   "low_mean": 0.96,
-   "spread": -0.16,
+   "low_mean": 0.98,
+   "spread": -0.19,
    "vol_ic": -0.008,
-   "vol_t": -0.12
+   "vol_t": -0.13
   },
   "dim_yield_curve": {
-   "ic": -0.053,
-   "t": -0.8,
+   "ic": -0.054,
+   "t": -0.82,
    "n": 235,
-   "oos_r2": -1.16,
+   "oos_r2": -1.17,
    "high_mean": 0.62,
-   "low_mean": 1.16,
-   "spread": -0.54,
-   "vol_ic": 0.102,
-   "vol_t": 1.57
+   "low_mean": 1.2,
+   "spread": -0.57,
+   "vol_ic": 0.101,
+   "vol_t": 1.55
   },
   "dim_credit": {
-   "ic": -0.046,
-   "t": -0.71,
+   "ic": -0.043,
+   "t": -0.66,
    "n": 235,
    "oos_r2": 0.0,
    "high_mean": 0.33,
    "low_mean": 0.71,
    "spread": -0.38,
-   "vol_ic": -0.062,
-   "vol_t": -0.94
+   "vol_ic": -0.06,
+   "vol_t": -0.92
   },
   "dim_commodity": {
-   "ic": -0.012,
-   "t": -0.18,
+   "ic": -0.017,
+   "t": -0.26,
    "n": 235,
-   "oos_r2": -2.03,
+   "oos_r2": -2.07,
    "high_mean": 0.79,
-   "low_mean": 0.12,
-   "spread": 0.67,
-   "vol_ic": -0.1,
-   "vol_t": -1.54
+   "low_mean": 0.21,
+   "spread": 0.58,
+   "vol_ic": -0.103,
+   "vol_t": -1.58
   },
   "dim_volatility": {
-   "ic": -0.075,
-   "t": -1.15,
+   "ic": -0.073,
+   "t": -1.11,
    "n": 235,
    "oos_r2": -0.04,
    "high_mean": -0.02,
    "low_mean": 0.51,
    "spread": -0.53,
-   "vol_ic": -0.179,
-   "vol_t": -2.78
+   "vol_ic": -0.178,
+   "vol_t": -2.76
   },
   "compass": {
-   "ic": -0.014,
-   "t": -0.21,
+   "ic": -0.017,
+   "t": -0.25,
    "n": 235,
    "oos_r2": -0.07,
    "high_mean": 1.12,
-   "low_mean": 1.03,
-   "spread": 0.09,
-   "vol_ic": -0.261,
-   "vol_t": -4.13
+   "low_mean": 1.08,
+   "spread": 0.04,
+   "vol_ic": -0.263,
+   "vol_t": -4.15
   },
   "compass_equal": {
-   "ic": -0.004,
-   "t": -0.06,
+   "ic": -0.007,
+   "t": -0.11,
    "n": 235,
    "oos_r2": -0.24,
    "high_mean": 1.18,
-   "low_mean": 0.87,
-   "spread": 0.31,
-   "vol_ic": -0.277,
-   "vol_t": -4.4
+   "low_mean": 0.93,
+   "spread": 0.25,
+   "vol_ic": -0.279,
+   "vol_t": -4.43
   },
   "risk_score": {
-   "ic": -0.038,
-   "t": -0.58,
+   "ic": -0.036,
+   "t": -0.55,
    "n": 235,
-   "oos_r2": -0.38,
-   "high_mean": 1.18,
-   "low_mean": 1.49,
-   "spread": -0.3,
-   "vol_ic": -0.13,
-   "vol_t": -2.0
+   "oos_r2": -0.37,
+   "high_mean": 1.24,
+   "low_mean": 1.48,
+   "spread": -0.24,
+   "vol_ic": -0.128,
+   "vol_t": -1.97
   }
  }
 }
