@@ -1,29 +1,29 @@
 {
-  "refreshed_at": "2026-12-29T04:01:44Z",
+  "refreshed_at": "2026-12-30T02:15:51Z",
   "keys_present": {
     "FRED_API_KEY": true,
     "FMP_API_KEY": true
   },
   "coverage": {
     "prices": {
-      "rows": 62056,
-      "latest": "2026-12-29"
+      "rows": 62092,
+      "latest": "2026-12-30"
     },
     "fred": {
-      "rows": 27954,
-      "latest": "2026-12-28"
+      "rows": 27974,
+      "latest": "2026-12-29"
     },
     "ust_curve": {
-      "rows": 2076,
-      "latest": "2026-12-28"
+      "rows": 2088,
+      "latest": "2026-12-29"
     },
     "boc": {
-      "rows": 9678,
-      "latest": "2026-12-24"
+      "rows": 9683,
+      "latest": "2026-12-29"
     },
     "signals": {
-      "rows": 464,
-      "latest": "2026-12-29"
+      "rows": 465,
+      "latest": "2026-12-30"
     },
     "cot": {
       "rows": 748,
